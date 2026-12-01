@@ -1,5 +1,25 @@
 <!-- thought -->
 
+2026-11-30
+hello juno
+
+<!-- thought -->
+
+2026-11-30
+back to the gym. almost passed out lol
+
+<!-- thought -->
+
+2026-11-29
+hello little people in my phone!
+
+<!-- thought -->
+
+2026-11-29
+"everyday is an event if u think about it" - kel
+
+<!-- thought -->
+
 2026-11-27
 he who lives by the applause will die by the critique
 
