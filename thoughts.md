@@ -1,5 +1,11 @@
 <!-- thought -->
 
+2026-12-1
+GOODBYE NOVEMBER and HELLO DECEMBER. hoo boy. november was one of the craziest months of my life.
+
+
+<!-- thought -->
+
 2026-11-30
 hello juno
 
