@@ -25,6 +25,8 @@ async function loadThoughts() {
     // we are gonna do something cool with the year shenanigans
     let currentYear = null;
 
+    // NOTE do something for months too!
+
     for (const entry of entries) {
         // seperate the date from the thought
         const lines = entry.split(/\r?\n/)
