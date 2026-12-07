@@ -251,7 +251,37 @@ let bind_groups = initialize_bind_groups()
 
 // ------------------------------------------------------ SLIDERS
 
-function create_slider(label, min, max, step, initial, on_change){
+// when you hover over a name_text, we want to show a little tooltip over
+// the cursor that explains more about what that slider adjusts.
+// make it
+const tooltip = document.createElement("div")
+tooltip.id = "tooltip"
+document.body.append(tooltip)
+
+function show_tooltip(text, event){
+    tooltip.innerHTML = text
+    // show the thing. when it is hidden, its display is "none"
+    tooltip.classList.add("visible")
+}
+function move_tooltip(event){
+    // This is some really cool stuff!
+    // the height of the thing handles itself,
+    // and we set what it need to be at the right, because the maximum width is hard capped
+    // in the CSS. this basically makes it follow the cursor because it snaps the top and right
+    // css variables to where the cursor is.
+    tooltip.style.right = (window.innerWidth - event.clientX + 15) + "px"
+    tooltip.style.top = ( event.clientY - 15) + "px"
+}
+function hide_tooltip(){
+    tooltip.classList.remove("visible")
+}
+
+// the last thing, options, is optional to include stuff.
+// it can contain:
+// tip: the text that is shown on the tooltip when hovering over the name
+// format: a function that takes changes what the value_text displays (this is useful if we want to show something
+// that ISNT just the exact value of the variable)
+function create_slider(label, min, max, step, initial, on_change, options = {}){
     // each slider is gonna have its own row
     const row = document.createElement("div")
     row.className = "controls_slider_row"
@@ -263,6 +293,19 @@ function create_slider(label, min, max, step, initial, on_change){
     const value_text = document.createElement("span")
     top.append(name_text, value_text)
 
+    // the hover tooltip
+    // only do if there is actually a tooltip for this
+    if (options.tip){
+        name_text.classList.add("has_tip") 
+        // this is so that we can do some cool CSS stuff if there is more information if the name_text has a tooltip
+        name_text.addEventListener("mouseenter", (event) => show_tooltip(options.tip, event))
+        // mousemove executes everytime the cursor moves. snap the tooltip to the cursor
+        // everytime the cursor moves
+        name_text.addEventListener("mousemove", move_tooltip)
+        name_text.addEventListener("mouseleave", hide_tooltip)
+    }
+    
+
     const slider = document.createElement("input")
     slider.type = "range"
     slider.min = min
@@ -270,41 +313,92 @@ function create_slider(label, min, max, step, initial, on_change){
     slider.step = step
     slider.value = initial
 
+    // showing value text
+
+    // get the format function
+    // the ternary operator makes it so it just falls back to the standward way of showing if no format function is given
+    const format = options.format ?? (v => Number(v.toPrecision(4)))
+
     slider.addEventListener("input", () => {
         // to precision chops off any far trailing decimals
-        value_text.textContent = Number(slider.valueAsNumber.toPrecision(4))
+        value_text.textContent = format(slider.valueAsNumber)
         // execute the on change function
         on_change(slider.valueAsNumber)
     })
-    value_text.textContent = Number(slider.valueAsNumber.toPrecision(4))
+    value_text.textContent = format(slider.valueAsNumber)
+
     row.append(top, slider)
     document.getElementById("controls").append(row)
 }
 
+// make slider header
+const slider_header = document.createElement("div")
+slider_header.className = "slider_header"
+slider_header.textContent = "-- Sliders --"
+document.getElementById("controls").append(slider_header)
 // the last parameter, on_change, is a function that can be given to the create_slider function.
 // its an arrow function, for example: 
 // "v => gravity = v"
 // is shorthand for:
 // function (v) { gravity = v; }
-create_slider("Gravity", -2000, 2000, 10, gravity, v => gravity = v)
-create_slider("Target Density", 0, 0.05, 0.001, target_density, v => target_density = v)
-create_slider("Pressure", 300000, 20000000, 100000, pressure_coefficient, v => pressure_coefficient = v)
-create_slider("Viscosity", 0, 20000, 100, viscosity_coefficient, v => viscosity_coefficient = v)
-create_slider("Border Damping", 0, 1, 0.01, border_damping, v => border_damping = v)
-create_slider("Air Damping", 0.9, 1, 0.001, air_damping, v => air_damping = v)
-create_slider("Particle Radius", 1, 8, 0.5, particle_radius, v => particle_radius = v)
-create_slider("Mouse Radius", 20, 400, 10, mouse_influence_radius, v => mouse_influence_radius = v)
-create_slider("Mouse Strength", 20, 150, 5, mouse_strength, v => mouse_strength = v)
-create_slider("Simulation Speed", 0, 2, 0.1, simulation_speed, v => simulation_speed = v)
-create_slider("Color Sensitivity", 0, 3, 0.1, color_sensitivity, v => color_sensitivity = v)
-// this one has the greatest opportunity to lag everything out lol
+create_slider("Gravity", -2000, 2000, 100, gravity, v => gravity = v, {
+    tip: "How strong the particles are pulled down... it's good ol' gravity!<br>Negative values will make the particles fall UP!",
+    format: v => (v / 1000).toFixed(1) + "x"})
+create_slider("Target Density", 0, 0.05, 0.001, target_density, v => target_density = v, {
+    tip: "How dense the fluid tries to be.<br>Basically, how far/close the particles will try to be with eachother.",
+    format: v => (v * 100).toFixed(1)})
+create_slider("Pressure", 300000, 20000000, 100000, pressure_coefficient, v => pressure_coefficient = v, {
+    tip: "How strongly the particles will push eachother in order to reach the target density",
+    format: v => (v / 1000000).toFixed(1)})
+create_slider("Viscosity", 0, 20000, 100, viscosity_coefficient, v => viscosity_coefficient = v, {
+    tip: "How strongly each particle tries to match the velocity of the particles around it.<br>Basically how 'thick' the fluid is.<br><span class='tip_warning'>Very low or high values can cause the particles to behave weirdly</span>",
+    format: v => (v / 1000).toFixed(1)})
+create_slider("Particle Amount", 100, maximum_particles, 100, particle_amount, v => set_particle_amount(v), {
+    tip: "Well, yknow, how many particles there are!<br><span class='tip_warning'>obviously, a lot of particles can cause a lot of lag</span>"
+})
+create_slider("Simulation Speed", 0, 2, 0.1, simulation_speed, v => simulation_speed = v, {
+    format: v => (v).toFixed(1)+"x"})
 create_slider("Influence Radius", 5, 30, 1, density_influence_radius, v => {
     density_influence_radius = v
     pressure_influence_radius = v
     viscosity_influence_radius = v
+    
+}, {
+    tip: `How close particles have to be in order to influence eachother.<br>
+        Low values (generally) mean less lag, but can make the simulation less accurate.<br>
+        High values mean a more accurate simulation, but more lag.<br>
+        When increasing/decreasing this, you'll likely have to decrease/increase the target density and physics framerate for better results.<br>
+        <span class='tip_warning'>
+        Values that are too low can easily make the simulation freak out
+        </span>`,
 })
-create_slider("Physics Deltatime", 1/960, 1/120, 1/960, physics_delta_time, v => physics_delta_time = v)
-create_slider("Particle Amount", 100, maximum_particles, 100, particle_amount, v => set_particle_amount(v))
+create_slider("Physics Framerate", 1/3840, 1/120, 1/7680, physics_delta_time, v => physics_delta_time = v, {
+    tip: `How many times a second physics is calculated.<br>
+    Higher values mean a more accurate simulation, but more lag.<br>
+    Lower values mean a less accurate simulation, but better performance.<br>
+    <span class='tip_warning'>
+        Values that are too low can easily make the simulation freak out
+    </span>`,
+    format: v => (1/v).toFixed(1)})
+create_slider("Particle Radius", 1, 8, 0.5, particle_radius, v => particle_radius = v, {
+    format: v => (v).toFixed(1)})
+create_slider("Color Sensitivity", 0, 3, 0.1, color_sensitivity, v => color_sensitivity = v, {
+    format: v => (v).toFixed(1)+"x"})
+create_slider("Border Damping", 0, 1, 0.01, border_damping, v => border_damping = v, {
+    tip: `How much velocity is removed when a particle hits a border,<br>
+    'border' meaning the edge of the screen or a rectangle. <br>
+    0% means the particles perfectly bounce off of edges, <br>
+    100% means the particles lose all of their velocity when bouncing.`,
+    format: v => ((1 - v) * 100).toFixed(0) + "%"})
+create_slider("Air Damping", 0.95, 1, 0.001, air_damping, v => air_damping = v, {
+    tip: `How much the air slows down particles.<br>
+    0% means the air does not slow down particles at all. <br>
+    5% means the air takes away 5% of the particles' velocities every second`,
+    format: v => ((1-v) * 100).toFixed(1) + "%"})
+create_slider("Mouse Radius", 20, 400, 10, mouse_influence_radius, v => mouse_influence_radius = v, {
+    format: v => (v/10).toFixed(0)})
+create_slider("Mouse Strength", 20, 150, 10, mouse_strength, v => mouse_strength = v, {
+    format: v => (v/10).toFixed(0)})
 
 // ------------------------------------------------------ RENDER
 

@@ -18,16 +18,22 @@ body{
     position: fixed;
     top: 10px;
     right: 10px;
-    width: 300px;
-    padding: 10px;
-    background: rgba(10, 10, 10, 0.6);
+    bottom: 10px;
+    width: 350px;
+    padding: 5px;
+    border: 5px solid rgba(0, 0, 0, 0.6);
+    background: rgba(10, 10, 10, 0.4);
     color: white;
     font-family: "Jersey15";
     border-radius: 4px;
     font-size: 1.8rem;
+    overflow: auto;
 }
 .controls_slider_row{
-    margin-bottom: 10px;
+    margin-bottom: 5px;
+    border: 4px solid rgba(0, 0, 0, 0.8);
+    background-color: rgba(0, 0, 0, 0.4);
+    padding: 5px;
 }
 .controls_top{ 
     display: flex; 
@@ -35,4 +41,33 @@ body{
 }
 .controls_slider_row input {
     width: 100%;
+}
+
+#tooltip {
+    position: fixed;
+    max-width: 300px;
+    background: rgba(0, 0, 0, 0.6);
+    border: 2px solid white;
+    padding: 8px 12px;
+    color: white;
+    font-family: "Jersey15";
+    font-size: 1.5rem;
+    z-index: 1;
+    pointer-events: none;
+
+    opacity: 0;
+    transform: translateX(3px);
+
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+#tooltip.visible {
+    transform: translateX(0px);
+    opacity: 1;
+}
+.has_tip{
+    cursor: help;
+    text-decoration: underline;
+}
+.tip_warning{
+    color: rgb(255, 255, 114);
 }

@@ -28,6 +28,12 @@ document.addEventListener("mouseup", () =>{
     })
 })
 
+// get mouse scroll
+let mouse_scroll_delta = 0;
+window.addEventListener("wheel", (event) => {
+    mouse_scroll_delta = event.deltaY
+})
+
 // make background stars
 
 /** @type {HTMLCanvasElement} */
@@ -233,12 +239,18 @@ function physics_process(delta, time){
         // which means it probably looks like its moving faster (parallax)
         let star_speed = star.speed * .1 * star.size
 
+        // mouse force
         star.x += star_speed/2 * mouse_force.x * -1
         star.y += star_speed/2 * mouse_force.y * -1
 
+        // move in the direction it is going
         star.x += Math.cos(star.direction) / 30 * star_speed
         star.y += Math.sin(star.direction) / 15 * star_speed
+        // go down slowly
         star.y += .1 * star_speed
+
+        // do mouse scrolling
+        star.velocity_y += mouse_scroll_delta * star_speed * delta * -30
         
         // mess with the values
         // mess with color
@@ -278,6 +290,7 @@ function physics_process(delta, time){
         }
     })
 
+    mouse_scroll_delta = 0
     prev_mouse.x = mouse.x
     prev_mouse.y = mouse.y
 }

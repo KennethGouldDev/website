@@ -1,11 +1,48 @@
 <!-- thought -->
 
-2026-12-2
+2026-12-06
+What do you see behind my eyes?
+
+<!-- thought -->
+
+2026-12-06
+When you look behind my eyes do you see anything?
+
+<!-- thought -->
+
+2026-12-05
+if i dont go i dont feel ALIVE! if i dont go i dont feel ALIVE!
+
+
+<!-- thought -->
+
+2026-12-04
+four months. four months is a long time relative to how much has happened. what will I be like in four months? wow oh my god i wonder if ill be ablle to feel this still. either way it goes itll have its pros and cons
+
+<!-- thought -->
+
+2026-12-04
+tweak out tweak out
+
+
+<!-- thought -->
+
+2026-12-03
+excited for tonight
+
+<!-- thought -->
+
+2026-12-03
+woke up in the middle o the night lolol, couldnt go back to sleep
+
+<!-- thought -->
+
+2026-12-02
 SUBATOMIC PENETRATION RAPID FIRE THROUGH YOUR SKULL
 
 <!-- thought -->
 
-2026-12-1
+2026-12-01
 GOODBYE NOVEMBER and HELLO DECEMBER. hoo boy. november was one of the craziest months of my life.
 
 <!-- thought -->
