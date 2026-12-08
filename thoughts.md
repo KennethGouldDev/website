@@ -1,7 +1,7 @@
 <!-- thought -->
 
 2026-12-07
-I've always wanted to talk about purpose in written form. Now I have!
+finally ive wrote about my views on purpose a bit
 
 
 <!-- thought -->
