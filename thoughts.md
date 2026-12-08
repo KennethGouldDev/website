@@ -1,6 +1,12 @@
 <!-- thought -->
 
 2026-12-07
+ive added a live name click counter! so that anyone who visits my website can work together to make this cool number go up :>
+
+
+<!-- thought -->
+
+2026-12-07
 finally ive wrote about my views on purpose a bit
 
 

@@ -96,9 +96,10 @@ body{
 }
 
 #nameplate{
-    height: 80px;
+    min-height: 60px;
+    height: auto;
 
-    padding: 10px, 20px;
+    padding: 10px 20px;
 
     background: linear-gradient(70deg,
     rgba(0, 0, 0, .2) 0%, 
@@ -107,8 +108,9 @@ body{
     rgba(0, 0, 0, .2) 100%);
 
     display: flex;
-    align-items: center;
     justify-content: center;
+    align-items: center;
+
     color: rgba(66, 90, 98, 0.5);
     border: 5px;
     border-style: solid;
@@ -143,9 +145,8 @@ body{
     transition: 
         font-size 0.5s ease,
         transform 0.08s ease;
-    padding: 10px;
-    margin-left: 0;
-    margin-right: 0;
+    padding: 0;
+    margin: 0;
 
     /* make it so that it cant be highlighted */
     user-select: none;
@@ -161,14 +162,28 @@ body{
 }
 
 #nameplate-clicks-display{
-    font-size:1.5rem;
-    position: absolute;
-    top: 5px;
-    left: 10px;
-    background-color: rgba(0, 0, 0, 0.5);;
-    padding: 4px;
-    font-family: "PixelifySans";
+    font-size:2rem;
+    font-family: "Jersey15";
+    background-color: rgba(0, 0, 0, 0.25);
+    padding: 0;
     color: rgb(200, 200, 200);
+    margin: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    user-select: none;
+    gap: 10px;
+    height: 0px;
+    overflow: hidden;
+    animation: showClicksDisplay 2s ease 4s both;
+}
+
+#clicks_display_clicks{
+    display: inline-block;
+}
+#clicks_display_clicks.pop{
+    animation: clickPop 0.4s ease-out forwards;
 }
 
 
@@ -483,4 +498,22 @@ span.bigger{
     50% {transform: rotate(0deg);}
     75% {transform: rotate(2deg);}
     100% {transform: rotate(0deg);}
+}
+
+@keyframes clickPop{
+    0%{
+        font-size: var(--clickPopStartSize);
+    }
+    100% {
+        font-size: var(--clickPopEndSize);
+    }
+}
+
+@keyframes showClicksDisplay{
+    0%{
+        height: 0;
+    }
+    100% {
+        height: 40px;
+    }
 }

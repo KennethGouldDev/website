@@ -250,7 +250,7 @@ function physics_process(delta, time){
         star.y += .1 * star_speed
 
         // do mouse scrolling
-        star.velocity_y += mouse_scroll_delta * star_speed * delta * -60
+        star.velocity_y += mouse_scroll_delta * star_speed * delta * -40
         
         // mess with the values
         // mess with color
