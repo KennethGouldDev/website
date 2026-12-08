@@ -14,13 +14,51 @@ body{
     z-index: -1;
 }
 
-#controls {
+#controls_wrapper{
     position: fixed;
     top: 10px;
     right: 10px;
     bottom: 10px;
+    display: flex; /* putting the button on left and controls on right */
+    align-items: center; /* center vertically */
+    pointer-events: none; /* dont block input to particle sim */
+
+    transition: all 0.5s ease;
+}
+#controls_wrapper.hidden{
+    transform: translateX(380px);
+}
+.controls_toggle_button_text{
+    transition: all 0.4s ease;
+}
+#controls_wrapper.hidden .controls_toggle_button_text{
+    transform: rotate(180deg);
+}
+#controls_toggle_button{
+    box-sizing: border-box;
+    width: 30px;
+    height: 200px;
+    font-size: 1.5rem;
+    font-family: Jersey15;
+    background-color: rgba(20,20,20,0.3);
+    color: rgba(255, 255, 255, 0.5);
+    border: 0px;
+    border-top-left-radius: 10px;
+    border-bottom-left-radius: 10px;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.05s ease;
+}
+#controls_toggle_button:hover{
+    background-color: rgba(40,40,40,0.5);
+}
+#controls {
+    align-self: stretch;
     width: 350px;
-    padding: 5px;
+    pointer-events: auto; /* block input to particle sim */
+    padding: 6px;
     border: 5px solid rgba(0, 0, 0, 0.6);
     background: rgba(10, 10, 10, 0.4);
     color: white;
@@ -28,6 +66,7 @@ body{
     border-radius: 4px;
     font-size: 1.8rem;
     overflow: auto;
+    user-select: none;
 }
 .controls_slider_row{
     margin-bottom: 5px;
@@ -41,6 +80,29 @@ body{
 }
 .controls_slider_row input {
     width: 100%;
+}
+.controls_header{
+    margin: 8px;
+    text-align: center;
+}
+
+.controls_button {
+    width: 100%;
+    height: 55px;
+    margin-bottom: 8px;
+    font-family: inherit;
+    font-size: 1.8rem;
+    background-color: rgba(0,0,0,0.4);
+    color: white;
+    cursor: pointer;
+    border: 4px solid black;
+    transition: transform 0.05s ease;
+}
+.controls_button:hover{
+    background-color: rgba(0,0,0,0.7)
+}
+.controls_button:active{
+    transform: scale(0.98);
 }
 
 #tooltip {
@@ -70,4 +132,16 @@ body{
 }
 .tip_warning{
     color: rgb(255, 255, 114);
+}
+
+#fps_display{
+    position: fixed;
+    top: 50px;
+    left: 10px;
+    color: white;
+    font-family: Jersey15;
+    font-size: 1.5rem;
+    background-color: rgba(0, 0, 0, 0.5);
+    padding: 10px;
+    pointer-events: none;
 }

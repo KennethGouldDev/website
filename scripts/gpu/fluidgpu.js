@@ -15,7 +15,7 @@ let mouse = { x: 0, y: 0 }
 let clicking = false
 
 // settings
-const handle_size = 8
+const handle_size = 10
 const minimum_rectangle_size = 20
 let current_target = null;
 let dragging = true;
@@ -43,6 +43,28 @@ function get_rectangle_target(x, y){
     return null
 }
 
+// pass in the result of get_can_resize_edges here
+// this gets the cursor type that we want to show
+function get_cursor_for_edges(e){
+    // check corners first
+    if (e.left && e.top) { return "nw-resize" }
+    if (e.right && e.bottom) { return "se-resize" }
+    if (e.right && e.top) { return "ne-resize" }
+    if (e.left && e.bottom) { return "sw-resize" }
+    if (e.left || e.right) { return "ew-resize" }
+    if (e.top || e.bottom) { return "ns-resize" }
+    return "move" // nothing worked, so we must be trying to move this rectangle
+}
+
+function get_can_resize_edges(r, x, y){
+    return {
+        left: x >= r.x - handle_size && x <= r.x + handle_size,
+        top: y >= r.y - handle_size && y <= r.y + handle_size,
+        right: x >= r.x + r.width - handle_size && x <= r.x + r.width + handle_size,
+        bottom: y >= r.y + r.height - handle_size && y <= r.y + r.height + handle_size
+    }
+}
+
 function rectangle_apply_bounds(rectangle){
     // make sure rectangle is within bounds
     if (rectangle.x < 0) { rectangle.x = 0}
@@ -56,9 +78,33 @@ function rectangle_apply_bounds(rectangle){
     rectangle.height = Math.max(rectangle.height, minimum_rectangle_size)
 }
 
+function update_cursor(event){
+    // leave the cursor alone if we are dragging or resizing something
+    if (current_target != null) { return }
+
+    // if we are hovering over the control panel, dont do this
+    // remember that setting document.body.style.cursor to empty makes it go back to default
+    if (event.target.closest("#controls_wrapper")) {
+        document.body.style.cursor = ""
+        return
+    }
+
+    const target = get_rectangle_target(mouse.x, mouse.y)
+    if (target == null) {
+        document.body.style.cursor = ""
+        return
+    }
+
+    // change cursor to resize arrows
+    const cursor = get_cursor_for_edges(get_can_resize_edges(target, mouse.x, mouse.y))
+    document.body.style.cursor = cursor
+}
+
 window.addEventListener("mousemove", (event) => {
     mouse.x = event.clientX;
     mouse.y = event.clientY;
+
+    update_cursor(event)
 
     if (current_target == null) { return; }
     if (dragging){
@@ -97,6 +143,7 @@ window.addEventListener("mousemove", (event) => {
     }
 
     rectangle_apply_bounds(current_target)
+
 })
 
 document.addEventListener("mousedown", (event) =>{
@@ -104,26 +151,34 @@ document.addEventListener("mousedown", (event) =>{
     // control panel element
     // event.target gets the element that was last click
     // and checks if it has the id "controls"
-    if (event.target.closest("#controls")) { return }
+    if (event.target.closest("#controls_wrapper")) { return }
 
     last_mouse_down_pos = {x: mouse.x, y: mouse.y}
+
     // whatever rectangle we clicked, select it
     let target = get_rectangle_target(mouse.x, mouse.y)
+
+    // unselect every rectangle
+    for (const r of rectangles) { r.selected = false }
+
+    // select target if we selecting target
     if (target == null) { 
         // didnt click a rectangle
         clicking = true
         return; 
     }
+    target.selected = true
     last_target_starting_rect = {x: target.x, y: target.y, width: target.width, height: target.height}
     current_target = target
 
     // get if we want to drag this or resize this
 
     // check and see if we clicked on any of the borders of the rectangle
-    resizing_left = mouse.x >= target.x - handle_size && mouse.x <= target.x + handle_size
-    resizing_top = mouse.y >= target.y - handle_size && mouse.y <= target.y + handle_size
-    resizing_right = mouse.x >= target.x + target.width - handle_size && mouse.x <= target.x + target.width + handle_size
-    resizing_bottom = mouse.y >= target.y + target.height - handle_size && mouse.y <= target.y + target.height + handle_size
+    const edges = get_can_resize_edges(target, mouse.x, mouse.y)
+    resizing_left = edges.left
+    resizing_top = edges.top
+    resizing_right = edges.right
+    resizing_bottom = edges.bottom
 
     // if any of them are true, we are resizing
     if (resizing_left || resizing_top || resizing_right || resizing_bottom){
@@ -148,7 +203,7 @@ let gravity = 1000
 let target_density = 0.025
 let border_damping = 0.95
 let air_damping = 0.996
-let physics_max_steps_per_frame = 50;
+let physics_max_steps_per_frame = 100;
 let physics_delta_time = 1.0/960.0;
 
 let simulation_speed = 1;
@@ -195,10 +250,7 @@ const max_rectangles = 64
 // in the rectangles buffer
 const rectangle_stride = 10
 let rectangle_count = 0
-let rectangles = [
-    {x: 300, y: 400, width: 200, height: 100, color: [0.1, 0.3, 0.9], selected: false},
-    {x: 200, y: 800, width: 50, height: 150, color: [0.1, 0.3, 0.9], selected: false}
-]
+let rectangles = []
 
 
 // GPU!!!
@@ -249,7 +301,15 @@ initialize_pipelines()
 
 let bind_groups = initialize_bind_groups()
 
-// ------------------------------------------------------ SLIDERS
+// ------------------------------------------------------ CONTROL PANEL
+
+// control panel toggle
+// get wrapper
+const wrapper = document.getElementById("controls_wrapper")
+const controls_toggle_button = document.getElementById("controls_toggle_button")
+controls_toggle_button.addEventListener("click", () => {
+    wrapper.classList.toggle("hidden")
+})
 
 // when you hover over a name_text, we want to show a little tooltip over
 // the cursor that explains more about what that slider adjusts.
@@ -331,9 +391,19 @@ function create_slider(label, min, max, step, initial, on_change, options = {}){
     document.getElementById("controls").append(row)
 }
 
+function create_button(label, on_click){
+    const button = document.createElement("button")
+    button.className = "controls_button"
+    button.textContent = label
+    button.addEventListener("click", on_click)
+    document.getElementById("controls").append(button)
+}
+
+// ------------------------------------------------------ SLIDERS
+
 // make slider header
 const slider_header = document.createElement("div")
-slider_header.className = "slider_header"
+slider_header.className = "slider_header controls_header"
 slider_header.textContent = "-- Sliders --"
 document.getElementById("controls").append(slider_header)
 // the last parameter, on_change, is a function that can be given to the create_slider function.
@@ -400,6 +470,48 @@ create_slider("Mouse Radius", 20, 400, 10, mouse_influence_radius, v => mouse_in
 create_slider("Mouse Strength", 20, 150, 10, mouse_strength, v => mouse_strength = v, {
     format: v => (v/10).toFixed(0)})
 
+// ---------------------- Rectangle section
+
+const rectangle_header = document.createElement("div")
+rectangle_header.className = "rectangle_header controls_header"
+rectangle_header.textContent = "-- Rectangles --"
+document.getElementById("controls").append(rectangle_header)
+
+create_button("Add Rectangle", add_rectangle)
+create_button("Remove Selected Rectangle", remove_selected_rectangle)
+create_button("Remove All Rectangles", () => rectangles = [])
+
+
+// ------------------------------------------------------ DISPLAY FPS
+
+const fps_display = document.createElement("div")
+fps_display.id = "fps_display"
+document.getElementById("ui").append(fps_display)
+
+let fps_frames = 0 // how many frames have been drawn since the last time the text got updated
+let fps_last_update = 0 // the last timestamp that the fps display got updated
+
+let fps_text_update_cooldown = 500 // how long (in milliseconds) between every time the framerate text updates
+
+function update_fps_display(timestamp){
+    fps_frames += 1
+    const elapsed = timestamp - fps_last_update
+    // only refresh every cooldown
+    if (elapsed < fps_text_update_cooldown) { return }
+
+    // calculate
+    const seconds = elapsed / 1000
+    const fps = fps_frames / seconds
+    const frame_ms = elapsed / fps_frames
+
+    fps_display.innerHTML = 
+        "FPS: " + fps.toFixed(0) + " (" + frame_ms.toFixed(1) + " ms)"
+    
+    // reset the counters
+    fps_frames = 0
+    fps_last_update = timestamp
+}
+
 // ------------------------------------------------------ RENDER
 
 let prev_timestamp = 0
@@ -431,6 +543,7 @@ function animate(timestamp){
 
     render_gpu()
 
+    update_fps_display(timestamp)
     requestAnimationFrame(animate)
 }
 
@@ -1454,3 +1567,44 @@ function initialize_bind_groups(){
     }
 }
 
+// rectangles
+function add_rectangle(){
+    // make sure there arent too many rectangles
+    if (rectangles.length >= max_rectangles) { return }
+
+    // deselect all rectangles ( we are gonna immediately select the one we spawn in )
+    for (const r of rectangles) { r.selected = false }
+
+    const new_width = randf_range(100,400)
+    const new_height = randf_range(100,200)
+    let new_x = background_canvas.width/2 - new_width/2
+    new_x += randf_range(-250,250)
+    let new_y = background_canvas.height/2 - new_height/2
+    new_y += randf_range(-250,250)
+    const new_rectangle = {
+        // put it in the center of the screen
+        x: new_x,
+        y: new_y,
+        width: new_width,
+        height: new_height,
+        color: [0.1, 0.3, 0.9],
+        selected: true // select it immediately
+    }
+
+    rectangle_apply_bounds(new_rectangle)
+    
+    rectangles.push(new_rectangle)
+}
+
+function remove_selected_rectangle(){
+    // this find index function is pretty useful. Returns the index of the first item
+    // where the function returns true, or -1 if there isnt one
+    const index = rectangles.findIndex(r => r.selected)
+    if (index == -1) {return} // nothing is selected
+
+    // the splice removes items in an array in a specific place
+    // the syntax is splice(start, delete_count)
+    rectangles.splice(index, 1)
+    // stop dragging logic cause we just removed the selected rectangle
+    current_target = null
+}

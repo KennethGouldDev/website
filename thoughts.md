@@ -1,5 +1,11 @@
 <!-- thought -->
 
+2026-12-07
+I'm almost done reading Never Finished. really great book!! entertaining lowk cause like how is this dude alive
+
+
+<!-- thought -->
+
 2026-12-06
 What do you see behind my eyes?
 
@@ -12,6 +18,11 @@ When you look behind my eyes do you see anything?
 
 2026-12-05
 if i dont go i dont feel ALIVE! if i dont go i dont feel ALIVE!
+
+<!-- thought -->
+
+2026-12-05
+you know your music taste is fire if it sounds like a sex position
 
 
 <!-- thought -->
