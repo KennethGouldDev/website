@@ -1,6 +1,12 @@
 <!-- thought -->
 
 2026-12-07
+I've always wanted to talk about purpose in written form. Now I have!
+
+
+<!-- thought -->
+
+2026-12-07
 I'm almost done reading Never Finished. really great book!! entertaining lowk cause like how is this dude alive
 
 
