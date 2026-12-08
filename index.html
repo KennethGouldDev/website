@@ -13,6 +13,7 @@
  <script src="scripts/stars.js" defer></script>
  <script type="module" src="scripts/nameplate.js" defer></script>
  <script type="module" src="scripts/thoughts.js" defer></script>
+ <script type="module" src="scripts/now_listening.js" defer></script>
  <script type="module" src="scripts/first-time-warning.js" defer></script>
  
  <!-- cool custom starry background -->
@@ -66,8 +67,7 @@
      <h1 id="nameplate-text">Kenneth Gould</h1>
 </header>
 <div id="nameplate-clicks-display"></div>
-    
-    
+
 <main class="layout">
     <!-- navigation panel-->
     <section class="left-side">
@@ -102,6 +102,15 @@
                 reading: never finished by david goggins<br>
 
             </p>
+
+            <p>
+        </div>
+
+        <div class="panel now_listening">
+            <h2 id="now_listening_header">loading listening...</h2>
+            <img id="now_listening_image" width="256" height="256"><br>
+            <a id="now_listening_text" target="_blank" rel="noopener">Loading...</a>
+            <!-- target="_blank" opens the link in a new tab. rel="noopener" is a security thing most basically-->
         </div>
 
         <div class="panel todo">

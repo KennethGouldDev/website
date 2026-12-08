@@ -1,6 +1,18 @@
 <!-- thought -->
 
 2026-12-07
+backend code is a NIGHTMARE OH MY GOD why is anything related to networking or gpu code a NIGHTMARE never touching backend code again i swear. BUT it *was* worth it for the spotify listening to thingy...
+
+
+<!-- thought -->
+
+2026-12-07
+OMG ive also added a panel that shows what im currently listening to on spotify!! Now everybody can see my gay ass music!! this is so awesome i finally did it!!
+
+
+<!-- thought -->
+
+2026-12-07
 ive added a live name click counter! so that anyone who visits my website can work together to make this cool number go up :>
 
 

@@ -32,7 +32,7 @@ function update_clicks_display(num){
     if (prev_clicks == num) { return; }
     prev_clicks = num
     clicks_display.innerHTML = 
-        "Global All Time Clicks:<span id='clicks_display_clicks'>" + num + "</span>"
+        "Live Click Count:<span id='clicks_display_clicks'>" + num + "</span>"
 
     // change size animation if number changed
     const clicks_text = document.getElementById("clicks_display_clicks")
@@ -40,8 +40,8 @@ function update_clicks_display(num){
     // start and end size
     // change this based on how many trailing zeros
     const trailing = countTrailingZeros(num)
-    clicks_text.style.setProperty("--clickPopStartSize", 3 + trailing/2 + "rem")
-    clicks_text.style.setProperty("--clickPopEndSize", 2.2 + trailing/2 + "rem")
+    clicks_text.style.setProperty("--clickPopStartSize", 2.5 + trailing/3 + "rem")
+    clicks_text.style.setProperty("--clickPopEndSize", 2 + trailing/3 + "rem")
 
     clicks_text.classList.remove("pop")
     // frontend trick to "refresh the page" before we add the same class again
