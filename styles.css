@@ -201,10 +201,10 @@ body{
     max-width: 1200px;
     width:fit-content;
     margin: 10px auto;
-    /* Comment the below two lines to stop the delay of when it comes in
+    /* Comment the below two lines to stop the delay of when it comes in */
     opacity: 0;
     animation: fadeInLayout 0.7s ease-out 2s forwards;
-    pointer-events: none;*/
+    pointer-events: none;
 }
 /* make it one column if small width window */
 @media (max-width: 800px){
