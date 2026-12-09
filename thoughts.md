@@ -8,6 +8,7 @@ some day soon ill buy a PA speaker and then I can hear the song louder than my d
 2026-12-08
 cause everytime we touch i get this feeling and everytime we kiss i swear i can flyyyy
 
+<!-- thought -->
 
 2026-12-07
 backend code is a NIGHTMARE OH MY GOD why is anything related to networking or gpu code a NIGHTMARE never touching backend code again i swear. BUT it *was* worth it for the spotify listening to thingy...
