@@ -12,6 +12,7 @@ async function updateNowListening(){
         text.textContent = `${song.title} - ${song.artist}`
         text.href = song.url
 
+        image.hidden = false
         // we need to do some funky stuff because security reasons..
         image.crossOrigin = "anonymous"
         image.src = song.image
@@ -24,7 +25,11 @@ async function updateNowListening(){
         text.style.setProperty("--album-color", color)
     }
     catch {
-        text.textContent = "Aww man, spotify is unavailable..."
+        // failed :(
+            header.textContent = "Currently listening to"
+        text.textContent = "Not listening to anything right now!"
+        text.style.color = "rgb(255,255,255)"
+        image.hidden = true
         text.removeAttribute("href") // stop it from being a link
     }
 }
@@ -129,7 +134,7 @@ image.addEventListener("mousemove", function(event) {
     const y = event.clientY - rect.top - (rect.height / 2)
 
     // convert the positions into a rotation
-    const strength = 30
+    const strength = 35
     const rotateX = -(y / rect.height) * strength;
     const rotateY = (x / rect.width) * strength;
 
@@ -138,11 +143,13 @@ image.addEventListener("mousemove", function(event) {
         perspective(500px)
         rotateX(${rotateX}deg)
         rotateY(${rotateY}deg)
+        scale(1.05)
     `
 })
 image.addEventListener("mouseleave", function(event) {
     image.style.transform = `
         rotateX(0deg)
         rotateY(0deg)
+        scale(1)
     `
 })
