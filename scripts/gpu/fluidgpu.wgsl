@@ -45,9 +45,15 @@ var<storage, read_write> pressures: array<f32>;
 // treat them like normal anymore. they special little snowflakes
 var<storage, read_write> grid_cell_counts : array<atomic<u32>>;
 
-// this is the big list of ACTUAL array contents of the "nested" arrays
-@group(0) @binding(7)
-var<storage, read_write> grid_cell_indices : array<u32>;
+// we are doing a funky thing here where we dont need the grid_cell_indices variable.
+// instead, we go off of the grid_cell_starts and particle_slots only to find neighbor particles
+// and just have a sorted array of positions and velocities
+// this is a memory optimization, because instead of particles being scattered everywhere, now theres just
+// a nice group of particles all close together that the gpu likes
+@group(0) @binding(13)
+var<storage, read_write> sorted_positions : array<vec2<f32>>;
+@group(0) @binding(14)
+var<storage, read_write> sorted_velocities : array<vec2<f32>>;
 
 @group(0) @binding(8)
 var<storage, read_write> grid_cell_starts : array<u32>;
@@ -258,57 +264,88 @@ fn doGridStarts( @builtin (local_invocation_id) id: vec3<u32>){
     }
 }
 
+// no more grid_cell_indices
+// now we sort the positions and velocities
 @compute @workgroup_size(64)
-fn gridPlaceParticles( @builtin(global_invocation_id) id: vec3<u32>){
+fn reorderParticles( @builtin(global_invocation_id) id: vec3<u32>){
     let i = id.x;
     if (i >= settings.particle_amount) { return; }
-
+    // sort positions and velocities
     let cell = get_grid_cell_i_from_position(positions[i]);
-    // now we are gonna place the actual particle ids in the grid cell indices
-    // based on the three other arrays we just established
-    grid_cell_indices[grid_cell_starts[cell] + particle_slots[i]] = i;
+    let destination = grid_cell_starts[cell] + particle_slots[i];
+    sorted_positions[destination] = positions[i];
+    sorted_velocities[destination] = velocities[i];
+}
+
+// now that we are done sorting, feed it back into positions
+@compute @workgroup_size(64)
+fn copySortedParticles( @builtin(global_invocation_id) id: vec3<u32>){
+    let i = id.x;
+    if (i >= settings.particle_amount) { return; }
+    positions[i] = sorted_positions[i];
+    velocities[i] = sorted_velocities[i];
 }
 
 @compute @workgroup_size(64)
 fn calculateDensities( @builtin(global_invocation_id) id: vec3<u32>){
     let particle_i = id.x;
-
     // dont go past how many elements there are
     if (particle_i >= settings.particle_amount){ return; }
 
     let particle_position = positions[particle_i];
 
+    // 2026-12-09 doing optimizations here to get rid of expensive functions
+    // and also because positions and velocities are sorted
+
+    // do calculations first
+    let radius = settings.density_influence_radius;
+    let radius_squared = radius * radius;
+
     var new_density = 0f;
 
     // loop through neighbors
+
     let this_cell = get_grid_cell_i_from_position(particle_position);
     let cell_x = i32(this_cell % settings.grid_length_x);
     let cell_y = i32(this_cell / settings.grid_length_x);
-    // visit the 8 cells around this
-    // just a lot of checks
-    for (var dy = -1; dy <= 1; dy++){
-        var cy = cell_y + dy;
-        if (cy < 0 || cy >= i32(settings.grid_length_y)) { continue; }
-        for (var dx = -1; dx <= 1; dx++){
-            var cx = cell_x + dx;
-            if (cx < 0 || cx >= i32(settings.grid_length_x)) { continue; }
-            // the amount of neighbors we want to loop through is the looped cell's grid_cell_counts value
-            var cell = u32(cy) * settings.grid_length_x + u32(cx);
-            for (var j = 0u; j < atomicLoad(&grid_cell_counts[cell]); j++){
-                let neighbor_i = grid_cell_indices[grid_cell_starts[cell] + j];
-                
-                // the actual function
-                let to_neighbor = positions[neighbor_i] - positions[particle_i];
-                let magnitude = distance(vec2f(0,0), to_neighbor);
-                // if not close enough, skip
-                if (magnitude > settings.density_influence_radius) { continue; }
-                new_density += settings.particle_mass * 
-                    SPHpoly6(magnitude, settings.density_influence_radius);
 
+    // the cool trick here is we are only gonna loop three times,
+    // because all the positions and velocities are already sorted,
+    // the three cells next to eachother are already, well, next to eachother
+    // so we dont need to do a seperate loop for that
+
+    // get the lleft and right columns
+    let first_x = max(cell_x - 1, 0);
+    let last_x  = min(cell_x + 1, i32(settings.grid_length_x) - 1);
+    // top and bottom rows
+    let first_y = max(cell_y - 1, 0);
+    let last_y  = min(cell_y + 1, i32(settings.grid_length_y) - 1);
+
+    //loop
+    for (var cy : i32 = first_y; cy <= last_y; cy++){
+        let row = cy * i32(settings.grid_length_x);
+        let first_cell = row + first_x;
+        let last_cell = row + last_x;
+
+        // from where the first cell starts to where the last cell ends
+        let start = grid_cell_starts[first_cell];
+        let end = grid_cell_starts[last_cell] + atomicLoad(&grid_cell_counts[last_cell]);
+
+        // loop through these particles
+        for (var j = start; j < end; j++){
+            let to_neighbor = positions [j] - particle_position;
+            // this dot product trick is an easy way to do the left side of pythag
+            let distance_squared = dot(to_neighbor, to_neighbor);
+            if (distance_squared < radius_squared){
+                let difference = radius_squared - distance_squared;
+                new_density += difference * difference * difference;
             }
         }
     }
-    densities[particle_i] = new_density;
+
+    // this is the SPH poly6 formula but moved outside of the for loop so that
+    // we dont have to calculate these expensive functions for every particle
+    densities[particle_i] = settings.particle_mass * new_density * 4.0 / (PI * pow(radius, 8.0));
 }
 
 @compute @workgroup_size(64)
@@ -346,7 +383,7 @@ fn calculatePressureAccelerations( @builtin(global_invocation_id) id: vec3<u32>)
             // the amount of neighbors we want to loop through is the looped cell's grid_cell_counts value
             var cell = u32(cy) * settings.grid_length_x + u32(cx);
             for (var j = 0u; j < atomicLoad(&grid_cell_counts[cell]); j++){
-                let neighbor_i = grid_cell_indices[grid_cell_starts[cell] + j];
+                let neighbor_i = grid_cell_starts[cell] + j;
 
                 let to_particle = positions[particle_i] - positions[neighbor_i];
                 let magnitude = distance(vec2f(0,0), to_particle);
@@ -392,7 +429,7 @@ fn calculateViscosityAccelerations( @builtin(global_invocation_id) id: vec3<u32>
             // the amount of neighbors we want to loop through is the looped cell's grid_cell_counts value
             var cell = u32(cy) * settings.grid_length_x + u32(cx);
             for (var j = 0u; j < atomicLoad(&grid_cell_counts[cell]); j++){
-                let neighbor_i = grid_cell_indices[grid_cell_starts[cell] + j];
+                let neighbor_i = grid_cell_starts[cell] + j;
 
                 let to_neighbor = positions[neighbor_i] - positions[particle_i];
                 let magnitude = distance(vec2f(0,0), to_neighbor);
@@ -441,7 +478,7 @@ fn calculatePositionCorrections( @builtin (global_invocation_id) id: vec3<u32>){
             // the amount of neighbors we want to loop through is the looped cell's grid_cell_counts value
             var cell = u32(cy) * settings.grid_length_x + u32(cx);
             for (var j = 0u; j < atomicLoad(&grid_cell_counts[cell]); j++){
-                let neighbor_i = grid_cell_indices[grid_cell_starts[cell] + j];
+                let neighbor_i = grid_cell_starts[cell] + j;
 
                 // dont collide with ourselves
                 if (neighbor_i == i) { continue; }
@@ -1066,7 +1103,7 @@ fn get_grid_cell_i_from_position(position : vec2<f32>) -> u32{
 //         for (var j = 0u; j < nested_length; j++){
 //             // dont exceed capacity
 //             if (ret_i >= max_neighbors) { break; }
-//             ret[ret_i] = grid_cell_indices[indices_nested_i + j];
+//             ret[ret_i] = indices_nested_i + j;
 //             ret_i++;
 //         }
 //         if (ret_i >= max_neighbors) { break; }

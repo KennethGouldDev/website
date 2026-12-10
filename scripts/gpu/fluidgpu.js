@@ -555,11 +555,19 @@ function animate(timestamp){
     if (physics_accumulate > max_accumulate){
         physics_accumulate = max_accumulate
     }
-    
+
+    // with this current setup, with running physics process several times (like 16 times in a single frame)
+    // we are also redoing and recalculating and submitting things to the gpu 16 times per frame
+    // which is bad! so instead we group together everything we want to do in this frame, and then submit it once per frame.
+
+    let steps = 0
     while (physics_accumulate > physics_delta_time) {
         physics_accumulate -= physics_delta_time
-        physics_process(physics_delta_time, time)
+        steps++
     }
+
+    // steps being 0 still makes it so the window resizes and uniform buffer changes properly
+    physics_process(steps)
 
     render_gpu()
 
@@ -613,88 +621,109 @@ function render_gpu(){
 
 // PHYSICS PROCESS
 
-function physics_process(delta, time){
-    // change particle amount
+function physics_process(steps){
     handle_canvas_changing()
     handle_grid()
-    // update settings
     update_uniform_buffer()
+    
+    if (steps <= 0) { return; }
 
+    // Get if the window was resized
+    if (resize_scale_x != 1 || resize_scale_y != 1) 
+    {
+        // if the window is resized, we want to run one physics step
+        // this is because of the resize_scale variables being one shot and rely on it only being one step
+        submit_physics_steps(1)
+        steps--
+        resize_scale_x = 1
+        resize_scale_y = 1
+        update_uniform_buffer() // so that the rest of the steps see these variables as being 1
+    }
+
+    submit_physics_steps(steps)
+}
+
+function submit_physics_steps(steps){
 
     let workgroup_size = 64
-
     // create an object for recording the GPU commands
     const command_encoder = device.createCommandEncoder()
     // begin the compute pass. This is where we give the commands
     const compute_pass = command_encoder.beginComputePass()
 
-    // instantiate grid
-    compute_pass.setPipeline(pipelines.instantiateGrid)
-    compute_pass.setBindGroup(0, instantiateGrid_bind_group)
-    compute_pass.setBindGroup(1, bind_groups.instantiateGrid_settings_bind_group)
-    // we want to clear every grid space, so we are actually gonna ask for
-    // grid_cell_amount as many invocations
-    compute_pass.dispatchWorkgroups(Math.ceil((grid_length_x * grid_length_y) / workgroup_size))
+    // give the commands *steps* many times
+    for (let step = 0; step < steps; step++){
+        // instantiate grid
+        compute_pass.setPipeline(pipelines.instantiateGrid)
+        compute_pass.setBindGroup(0, instantiateGrid_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.instantiateGrid_settings_bind_group)
+        // we want to clear every grid space, so we are actually gonna ask for
+        // grid_cell_amount as many invocations
+        compute_pass.dispatchWorkgroups(Math.ceil((grid_length_x * grid_length_y) / workgroup_size))
+    
+        // do grid
+        compute_pass.setPipeline(pipelines.doGrid)
+        compute_pass.setBindGroup(0, doGrid_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.doGrid_settings_bind_group)
+        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
+    
+        compute_pass.setPipeline(pipelines.doGridStarts)
+        compute_pass.setBindGroup(0, doGridStarts_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.doGridStarts_settings_bind_group)
+        compute_pass.dispatchWorkgroups(1)
+    
+        compute_pass.setPipeline(pipelines.reorderParticles)
+        compute_pass.setBindGroup(0, reorderParticles_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.reorderParticles_settings_bind_group)
+        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
+    
+        compute_pass.setPipeline(pipelines.copySortedParticles)
+        compute_pass.setBindGroup(0, bind_groups.copySortedParticles_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.copySortedParticles_settings_bind_group)
+        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
 
-    // do grid
-    compute_pass.setPipeline(pipelines.doGrid)
-    compute_pass.setBindGroup(0, doGrid_bind_group)
-    compute_pass.setBindGroup(1, bind_groups.doGrid_settings_bind_group)
-    compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
-
-    compute_pass.setPipeline(pipelines.doGridStarts)
-    compute_pass.setBindGroup(0, doGridStarts_bind_group)
-    compute_pass.setBindGroup(1, bind_groups.doGridStarts_settings_bind_group)
-    compute_pass.dispatchWorkgroups(1)
-
-    compute_pass.setPipeline(pipelines.gridPlaceParticles)
-    compute_pass.setBindGroup(0, gridPlaceParticles_bind_group)
-    compute_pass.setBindGroup(1, bind_groups.gridPlaceParticles_settings_bind_group)
-    compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
-
-
-    // density
-    compute_pass.setPipeline(pipelines.density)
-    compute_pass.setBindGroup(0, bind_groups.calculateDensities_bind_group)
-    compute_pass.setBindGroup(1, bind_groups.calculateDensities_settings_bind_group)
-    compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
-
-    // pressure
-    compute_pass.setPipeline(pipelines.pressure)
-    compute_pass.setBindGroup(0, bind_groups.calculatePressures_bind_group)
-    compute_pass.setBindGroup(1, bind_groups.calculatePressures_settings_bind_group)
-    compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
-
-    // pressure accelerations
-    compute_pass.setPipeline(pipelines.pressureAccelerations)
-    compute_pass.setBindGroup(0, bind_groups.calculatePressureAccelerations_bind_group)
-    compute_pass.setBindGroup(1, bind_groups.calculatePressureAccelerations_settings_bind_group)
-    compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
-
-    // viscosity accelerations
-    compute_pass.setPipeline(pipelines.viscosityAccelerations)
-    compute_pass.setBindGroup(0, bind_groups.calculateViscosityAccelerations_bind_group)
-    compute_pass.setBindGroup(1, bind_groups.calculateViscosityAccelerations_settings_bind_group)
-    compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
-
-    // position corrections
-    compute_pass.setPipeline(pipelines.calculatePositionCorrections)
-    compute_pass.setBindGroup(0, bind_groups.calculatePositionCorrections_bind_group)
-    compute_pass.setBindGroup(1, bind_groups.calculatePositionCorrections_settings_bind_group)
-    compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
-
-    // integrate
-    compute_pass.setPipeline(pipelines.integrate)
-    compute_pass.setBindGroup(0, bind_groups.integrate_bind_group)
-    compute_pass.setBindGroup(1, bind_groups.integrate_settings_bind_group)
-    compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
+    
+        // density
+        compute_pass.setPipeline(pipelines.density)
+        compute_pass.setBindGroup(0, bind_groups.calculateDensities_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.calculateDensities_settings_bind_group)
+        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
+    
+        // pressure
+        compute_pass.setPipeline(pipelines.pressure)
+        compute_pass.setBindGroup(0, bind_groups.calculatePressures_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.calculatePressures_settings_bind_group)
+        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
+    
+        // pressure accelerations
+        compute_pass.setPipeline(pipelines.pressureAccelerations)
+        compute_pass.setBindGroup(0, bind_groups.calculatePressureAccelerations_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.calculatePressureAccelerations_settings_bind_group)
+        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
+    
+        // viscosity accelerations
+        compute_pass.setPipeline(pipelines.viscosityAccelerations)
+        compute_pass.setBindGroup(0, bind_groups.calculateViscosityAccelerations_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.calculateViscosityAccelerations_settings_bind_group)
+        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
+    
+        // position corrections
+        compute_pass.setPipeline(pipelines.calculatePositionCorrections)
+        compute_pass.setBindGroup(0, bind_groups.calculatePositionCorrections_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.calculatePositionCorrections_settings_bind_group)
+        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
+    
+        // integrate
+        compute_pass.setPipeline(pipelines.integrate)
+        compute_pass.setBindGroup(0, bind_groups.integrate_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.integrate_settings_bind_group)
+        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
+    }
 
     compute_pass.end()
 
     // finally submit the commands to the gpu queue.
-    device.queue.submit([
-        command_encoder.finish()
-    ])
+    device.queue.submit([command_encoder.finish()])
 }
 
 // ------------------------------------------------------ FUNCTIONS
@@ -777,10 +806,9 @@ function set_particle_amount(new_amount){
 var instantiateGrid_bind_group
 var doGrid_bind_group
 var doGridStarts_bind_group
-var gridPlaceParticles_bind_group
+var reorderParticles_bind_group
 var grid_cell_counts_buffer
 var grid_cell_starts_buffer
-var grid_cell_indices_buffer
 var particle_slots_buffer
 
 var grid_cell_size = 0
@@ -797,12 +825,6 @@ function handle_grid(){
     // we only make the particle slots and grid cell indices buffer once
     // because their size never changes, it's dependent on the particle size.
     // make them if they dont exist
-    if (!grid_cell_indices_buffer){
-        grid_cell_indices_buffer = device.createBuffer({
-            size: maximum_particles * 4,
-            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-        })
-    }
     if (!particle_slots_buffer){
         particle_slots_buffer = device.createBuffer({
             size: maximum_particles * 4,
@@ -867,13 +889,15 @@ function handle_grid(){
                 { binding: 8, resource: { buffer: grid_cell_starts_buffer } },
             ]
         })
-        gridPlaceParticles_bind_group = device.createBindGroup({
-            layout: pipelines.gridPlaceParticles.getBindGroupLayout(0),
+        reorderParticles_bind_group = device.createBindGroup({
+            layout: pipelines.reorderParticles.getBindGroupLayout(0),
             entries:[
                 { binding: 0, resource: { buffer: gpu_buffers.positions } },
-                { binding: 7, resource: { buffer: grid_cell_indices_buffer } },
+                { binding: 1, resource: { buffer: gpu_buffers.velocities } },
                 { binding: 8, resource: { buffer: grid_cell_starts_buffer } },
                 { binding: 10, resource: { buffer: particle_slots_buffer } },
+                { binding: 13, resource: { buffer: gpu_buffers.sorted_positions } },
+                { binding: 14, resource: { buffer: gpu_buffers.sorted_velocities } },
             ]
         })
 
@@ -884,7 +908,6 @@ function handle_grid(){
                 { binding: 0, resource: { buffer: gpu_buffers.positions } },
                 { binding: 4, resource: { buffer: gpu_buffers.densities } },
                 { binding: 6, resource: { buffer: grid_cell_counts_buffer } },
-                { binding: 7, resource: { buffer: grid_cell_indices_buffer } },
                 { binding: 8, resource: { buffer: grid_cell_starts_buffer } },
             ]
         })
@@ -896,7 +919,6 @@ function handle_grid(){
                 { binding: 4, resource: { buffer: gpu_buffers.densities } },
                 { binding: 5, resource: { buffer: gpu_buffers.pressures } },
                 { binding: 6, resource: { buffer: grid_cell_counts_buffer } },
-                { binding: 7, resource: { buffer: grid_cell_indices_buffer } },
                 { binding: 8, resource: { buffer: grid_cell_starts_buffer } },
             ]
         })
@@ -908,7 +930,6 @@ function handle_grid(){
                 { binding: 3, resource: { buffer: gpu_buffers.viscosity_accelerations } },
                 { binding: 4, resource: { buffer: gpu_buffers.densities } },
                 { binding: 6, resource: { buffer: grid_cell_counts_buffer } },
-                { binding: 7, resource: { buffer: grid_cell_indices_buffer } },
                 { binding: 8, resource: { buffer: grid_cell_starts_buffer } },
             ]
         })
@@ -917,7 +938,6 @@ function handle_grid(){
             entries: [
                 { binding: 0, resource: { buffer: gpu_buffers.positions } },
                 { binding: 6, resource: { buffer: grid_cell_counts_buffer } },
-                { binding: 7, resource: { buffer: grid_cell_indices_buffer } },
                 { binding: 8, resource: { buffer: grid_cell_starts_buffer } },
                 { binding: 11, resource: { buffer: gpu_buffers.position_corrections } },
             ]
@@ -939,8 +959,9 @@ function update_canvas(){
     // usually webgpu canvases can only be a max of 8192 wide and tall
     
     const size = get_canvas_size()
-    resize_scale_x = size.x / background_canvas.width
-    resize_scale_y = size.y / background_canvas.height
+    // multiply so that if it is resized while paused it will still work
+    resize_scale_x *= size.x / background_canvas.width
+    resize_scale_y *= size.y / background_canvas.height
     background_canvas.width = size.x;
     background_canvas.height = size.y;
 
@@ -1084,6 +1105,9 @@ function initialize_buffers_with_data(){
         position_corrections: create_storage_buffer(new Float32Array(maximum_particles * 2)),
         // rectangle_stride as many 32 bit values per rectangle
         rectangles: create_storage_buffer(new Float32Array(max_rectangles * rectangle_stride)),
+
+        sorted_positions: create_storage_buffer(new Float32Array(maximum_particles * 2)),
+        sorted_velocities: create_storage_buffer(new Float32Array(maximum_particles * 2)),
     }
 
     // create the readback buffers!
@@ -1174,11 +1198,6 @@ function update_uniform_buffer(){
         uniform_buffer, 0,
         uniform_data
     )
-
-    // reset this so that the gpu only gets the deltas
-    // for one physics step
-    resize_scale_x = 1
-    resize_scale_y = 1
 }
 
 // make an array to put the rectangle data in.
@@ -1343,86 +1362,61 @@ async function initialize_shaders(){
 // create the pipelines ( basically what code are we gonna be executing,
 // what commands do we actually wanna give to the gpu )
 function initialize_pipelines(){
-    pipelines.instantiateGrid =
-        device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: shader_module,
-                entryPoint: "instantiateGrid"
-            }
-        }),
-    pipelines.doGrid =
-        device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: shader_module,
-                entryPoint: "doGrid"
-            }
-        }),
-    pipelines.doGridStarts =
-        device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: shader_module,
-                entryPoint: "doGridStarts"
-            }
-        }),
-    pipelines.gridPlaceParticles =
-        device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: shader_module,
-                entryPoint: "gridPlaceParticles"
-            }
-        }),
-    pipelines.density =
-        device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: shader_module,
-                entryPoint: "calculateDensities"
-            }
-        }),
-    pipelines.pressure =
-        device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: shader_module,
-                entryPoint: "calculatePressures"
-            }
-        }),
-    pipelines.pressureAccelerations =
-        device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: shader_module,
-                entryPoint: "calculatePressureAccelerations"
-            }
-        })
-    pipelines.viscosityAccelerations =
-        device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: shader_module,
-                entryPoint: "calculateViscosityAccelerations"
-            }
-        })
-    pipelines.calculatePositionCorrections =
-        device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: shader_module,
-                entryPoint: "calculatePositionCorrections"
-            }
-        })
-    pipelines.integrate =
-        device.createComputePipeline({
-            layout: "auto",
-            compute: {
-                module: shader_module,
-                entryPoint: "integrate"
-            }
-        })
+    pipelines.instantiateGrid = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "instantiateGrid"
+    }}),
+    pipelines.doGrid = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "doGrid"
+    }}),
+    pipelines.doGridStarts = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "doGridStarts"
+    }}),
+    pipelines.reorderParticles = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "reorderParticles"
+    }}),
+    pipelines.copySortedParticles = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "copySortedParticles"
+    }}),
+    pipelines.density = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "calculateDensities"
+    }}),
+    pipelines.pressure = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "calculatePressures"
+    }}),
+    pipelines.pressureAccelerations = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "calculatePressureAccelerations"
+    }}),
+    pipelines.viscosityAccelerations = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "calculateViscosityAccelerations"
+    }}),
+    pipelines.calculatePositionCorrections = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "calculatePositionCorrections"
+    }}),
+    pipelines.integrate = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader_module,
+            entryPoint: "integrate"
+    }}),
     
     // render pipeline
     gpu_render_pipeline = device.createRenderPipeline({
@@ -1493,11 +1487,25 @@ function initialize_bind_groups(){
             entries: [
                 { binding: 0, resource: { buffer: uniform_buffer } },
             ]}),
-        gridPlaceParticles_settings_bind_group: device.createBindGroup({
-            layout: pipelines.gridPlaceParticles.getBindGroupLayout(1),
+        reorderParticles_settings_bind_group: device.createBindGroup({
+            layout: pipelines.reorderParticles.getBindGroupLayout(1),
             entries: [
                 { binding: 0, resource: { buffer: uniform_buffer } },
             ]}),
+        copySortedParticles_settings_bind_group: device.createBindGroup({
+            layout: pipelines.copySortedParticles.getBindGroupLayout(1),
+            entries: [
+                { binding: 0, resource: { buffer: uniform_buffer } },
+            ]}),
+        copySortedParticles_bind_group: device.createBindGroup({
+            layout: pipelines.copySortedParticles.getBindGroupLayout(0),
+            entries: [
+                { binding: 0, resource: { buffer: gpu_buffers.positions } },
+                { binding: 1, resource: { buffer: gpu_buffers.velocities } },
+                { binding: 13, resource: { buffer: gpu_buffers.sorted_positions } },
+                { binding: 14, resource: { buffer: gpu_buffers.sorted_velocities } },
+            ]
+        }),
         calculateDensities_settings_bind_group: device.createBindGroup({
             layout: pipelines.density.getBindGroupLayout(1),
             entries: [
