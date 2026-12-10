@@ -531,12 +531,32 @@ function animate(timestamp){
 
     // do physics process
     // some trickery to make sure it runs at a fixed timestep
+
+    // its really easy for the simulation to snowball into low frames when the physics framerate dips below target
+    // so instead of snowballing, slow the simulation down and make it so you can only simulate a certain amount of REAL time
+    // in a single frame
+
+    // you can only do 1/50th of a second of "real time" in one frame
+    const maximum_real_time = 1/50
+    // delta is already multiplied by simullation speed, so we need to scale this the same amount
+    const max_simulation_time = maximum_real_time * simulation_speed
+    // Figure out how many physics steps fit into that time
+    let max_steps = Math.ceil(max_simulation_time / physics_delta_time)
+
+    // make sure it is atleast 1 and no more than the default limit
+    max_steps = Math.max(max_steps, 1)
+    max_steps = Math.min(max_steps, physics_max_steps_per_frame)
+    
+    // add this frame's delta to the pile of "time we need to execute"
     physics_accumulate += delta
+
+    // if the pile is too big, throw the extra away. this is what finding that max steps stuff was for
+    const max_accumulate = max_steps * physics_delta_time
+    if (physics_accumulate > max_accumulate){
+        physics_accumulate = max_accumulate
+    }
+    
     while (physics_accumulate > physics_delta_time) {
-        if (physics_accumulate > physics_delta_time * physics_max_steps_per_frame){
-            // dont make it execute more than ten times in one frame
-            physics_accumulate = physics_delta_time * physics_max_steps_per_frame
-        }
         physics_accumulate -= physics_delta_time
         physics_process(physics_delta_time, time)
     }

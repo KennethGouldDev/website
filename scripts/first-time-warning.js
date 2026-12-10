@@ -21,4 +21,4 @@ setTimeout(() => {
 acknowledge_button.disabled = true
 setTimeout(() => {
     acknowledge_button.disabled = false
-}, 5000)
+}, 5500)

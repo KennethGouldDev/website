@@ -547,6 +547,8 @@ fn integrate( @builtin(global_invocation_id) id: vec3<u32>){
     for (var j = 0u; j < 4u; j++){
         collide_with_rectangles(i);
         collide_with_borders(i);
+        // stop iteration if we are in a good spot now
+        if (get_if_particle_can_be_there(positions[i])) { break; }
     }
 
     // we collided with the rectangles and borders, and STILL

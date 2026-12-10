@@ -8,11 +8,25 @@ async function updateNowListening(){
 
         if (!response.ok || !song.title) throw new Error("No song data man")
 
-        header.innerHTML = song.playing ? "Im bumpin' this<br><u>right now:</u>" : "Last song I<br>jammed out to:"
+        header.hidden = false
+        image.hidden = false
+        
+        if (song.playing){
+            // listening
+            header.innerHTML = "im bumpin' this<br><u>right now</u>"
+        } else if (!song.played_at){
+            // paused
+            header.innerHTML = "currently paused"
+        } else {
+            // not listening to anything, show last thing i listened to
+            header.innerHTML = `last song I<br>jammed out to:<br>
+                <span class="listening_ago">${howLongAgo(new Date(song.played_at))}</span>`
+        }
+         
+        text.style.transform = ""
         text.textContent = `${song.title} - ${song.artist}`
         text.href = song.url
 
-        image.hidden = false
         // we need to do some funky stuff because security reasons..
         image.crossOrigin = "anonymous"
         image.src = song.image
@@ -20,16 +34,26 @@ async function updateNowListening(){
         await image.decode()
 
         let color = getDominantColor(image)
+
+        // // dilute color, make it a minimum brightness
+        // let color_rgb = color.split(",").map(Number)
+        // const dilute = 50
+        // color_rgb[0] = Math.max(dilute, color_rgb[0])
+        // color_rgb[1] = Math.max(dilute, color_rgb[1])
+        // color_rgb[2] = Math.max(dilute, color_rgb[2])
+        // color = `${color_rgb[0]}, ${color_rgb[1]}, ${color_rgb[2]}`;
+
         image.style.setProperty("--album-color", color)
         header.style.setProperty("--album-color", color)
         text.style.setProperty("--album-color", color)
     }
     catch {
         // failed :(
-            header.textContent = "Currently listening to"
-        text.textContent = "Not listening to anything right now!"
+        text.textContent = "Getting spotify info failed.. :("
         text.style.color = "rgb(255,255,255)"
+        text.style.transform = "translateY(-10px)"
         image.hidden = true
+        header.hidden = true
         text.removeAttribute("href") // stop it from being a link
     }
 }
@@ -77,8 +101,8 @@ function getDominantColor(img){
     // we are gonna do some special stuff here though, because we dont necessarily
     // want to use the most frequent color, we also want to use a more saturated color.
     // Otherwise, most albums would return a boring black or white background color, which is boring.
-    const saturation_weight = 1
-    const brightness_weight = 2
+    const saturation_weight = 1.5
+    const brightness_weight = 3
 
     const color_entries = Object.entries(colors)
     color_entries.sort(function(a, b) {
@@ -148,8 +172,23 @@ image.addEventListener("mousemove", function(event) {
 })
 image.addEventListener("mouseleave", function(event) {
     image.style.transform = `
+        perspective(500px)
         rotateX(0deg)
         rotateY(0deg)
         scale(1)
     `
 })
+
+// for calculating how long ago we listened to a song
+// isoString is a datatype that you can convert Date objects into
+function howLongAgo(currentDate){
+    const seconds = Math.floor((Date.now() - currentDate.getTime()) / 1000)
+    console.log(seconds)
+    if (seconds < 60) return "I just now stopped jamming"
+    const minutes = Math.floor(seconds/60)
+    if (minutes < 60) return `${minutes} minute${minutes == 1 ? "" : "s"} ago`
+    const hours = Math.floor(minutes / 60)
+    if (hours < 24) return `${hours} hour${hours == 1 ? "" : "s"} ago`
+    const days = Math.floor(hours / 24)
+    return `${days} day${days == 1 ? "" : "s"} ago`
+}

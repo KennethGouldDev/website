@@ -112,7 +112,8 @@ async function loadJournals(){
 }
 
 await loadJournals()
-
+// journals are done loading, remove the loading text
+document.getElementById("loading_journals").hidden = true
 // this is to open and close the journal entries
 
 // get every journal entry

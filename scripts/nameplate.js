@@ -32,7 +32,7 @@ function update_clicks_display(num){
     if (prev_clicks == num) { return; }
     prev_clicks = num
     clicks_display.innerHTML = 
-        "Live Click Count:<span id='clicks_display_clicks'>" + num + "</span>"
+        "Live Total Click Count:<span id='clicks_display_clicks'>" + num + "</span>"
 
     // change size animation if number changed
     const clicks_text = document.getElementById("clicks_display_clicks")
@@ -71,3 +71,12 @@ async function continuously_update_click_display(){
     update_clicks_display(await get_database_clicks())
 }
 update_clicks_display
+
+
+// show click count on hover
+nameplate_text.addEventListener("mouseenter", () => {
+    clicks_display.style.height = "40px"
+})
+nameplate_text.addEventListener("mouseleave", () => {
+    clicks_display.style.height = "0px"
+})

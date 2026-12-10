@@ -130,8 +130,8 @@ body{
 .journal-character-count{
     bottom: 10px;
     right: 10px;
-    font-size: clamp(.8rem, 1.6vw, 1.6rem);
-    font-family: "PixelifySans";
+    font-size: clamp(1rem, 2vw, 2rem);
+    font-family: "Jersey15";
     opacity: 0.3;
     margin: 0px;
     padding: 0px;
@@ -153,6 +153,15 @@ body{
 }
 .journal-entry.journal-warning .journal-character-count{
     font-size: 0;
+}
+
+#loading_journals{
+    text-align: center;
+    font-family: "GeistPixel";
+    font-size: 1.5rem;
+    transform: translateY(10px);
+    opacity: 0;
+    animation: loadingTextFade 1.5s ease 1s both;
 }
 
 span.quiet{
@@ -194,3 +203,11 @@ span.quiet{
     }
 }
 
+@keyframes loadingTextFade{
+    from{
+        opacity: 0;
+    }
+    to{
+        opacity: 0.8;
+    }
+}

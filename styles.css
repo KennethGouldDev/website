@@ -176,7 +176,7 @@ body{
     gap: 10px;
     height: 0px;
     overflow: hidden;
-    animation: showClicksDisplay 2s ease 4s both;
+    transition: height 0.5s ease;
 }
 
 #clicks_display_clicks{
@@ -442,6 +442,27 @@ body{
 
 #now_listening_text:hover{
     background-color: rgba(255, 255, 255, 0.1);
+    color: rgb(137, 233, 255);
+}
+.listening_ago{
+    font-size: 1rem;
+    opacity: 0.8;
+    font-family: "GeistPixel";
+    margin: 5px;
+    display: block;
+}
+#now_listening_title{
+    font-size: 1.2rem;
+    font-family: "GeistPixel";
+    border: 2px dashed rgba(0, 128, 0, 0.2);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+}
+#now_listening_title img{
+    width: 25px;
+    height: auto;
 }
 
 

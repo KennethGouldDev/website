@@ -1,5 +1,35 @@
 <!-- thought -->
 
+2026-12-09
+your greatness is not tied to any outcome, it is found in the valiance of attempt
+
+<!-- thought -->
+
+2026-12-09
+patient, deliberate, consistent effort
+
+<!-- thought -->
+
+2026-12-09
+not a bit of calm in my body
+
+<!-- thought -->
+
+2026-12-09
+oh my god i want some raising canes so bad its gonna be soooo good
+
+<!-- thought -->
+
+2026-12-09
+people can only paint you with the colors they have
+
+<!-- thought -->
+
+2026-12-09
+man i had such a vivid nightmare. it was really bad wow
+
+<!-- thought -->
+
 2026-12-08
 some day soon ill buy a PA speaker and then I can hear the song louder than my drumset !
 
