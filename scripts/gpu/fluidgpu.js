@@ -194,33 +194,37 @@ document.addEventListener("mouseup", () =>{
     clicking = false
 })
 
+//lil trick to find out if person is on moble
+let isMobile = window.matchMedia("(pointer: coarse) and (hover: none)").matches;
+
 // --------------------------------------------- FLUID SIM
 
 // These are constants/parameters that *dont* change per particle.
 // These we will instead put into a uniform buffer
 
 let gravity = 1000
-let target_density = 0.025
+let target_density = 0.03
 let border_damping = 0.95
 let air_damping = 0.996
 let physics_max_steps_per_frame = 100;
-let physics_delta_time = 1.0/960.0;
+let physics_delta_time = 1.0/640.0;
 
 let simulation_speed = 1;
 
-let pressure_coefficient = 7000000
-let viscosity_coefficient = 5000
+let pressure_coefficient = 10000000
+let viscosity_coefficient = 3500
 
-let density_influence_radius = 12
-let pressure_influence_radius = 12
-let viscosity_influence_radius = 12
+let density_influence_radius = 10
+let pressure_influence_radius = 10
+let viscosity_influence_radius = 10
 
 let particle_radius = 3
 let particle_mass = 1
 let particle_min_distance = 3
 
-const maximum_particles = 100000
-let particle_amount = 10000
+const maximum_particles = 200000
+let particle_amount = 20000
+if (isMobile) { particle_amount = 2000 }
 
 let mouse_influence_radius = 150
 let mouse_strength = 70
@@ -239,9 +243,7 @@ let spawn_position_variance = 5
 let positions = [];
 let velocities = [];
 let densities = [];
-let pressures = []
-let pressure_accelerations = []
-let viscosity_accelerations = []
+let accelerations = []
 
 
 const max_rectangles = 64
@@ -417,10 +419,10 @@ create_slider("Gravity", -2000, 2000, 100, gravity, v => gravity = v, {
 create_slider("Target Density", 0, 0.05, 0.001, target_density, v => target_density = v, {
     tip: "How dense the fluid tries to be.<br>Basically, how far/close the particles will try to be with eachother.",
     format: v => (v * 100).toFixed(1)})
-create_slider("Pressure", 300000, 20000000, 100000, pressure_coefficient, v => pressure_coefficient = v, {
+create_slider("Pressure", 500000, 50000000, 100000, pressure_coefficient, v => pressure_coefficient = v, {
     tip: "How strongly the particles will push eachother in order to reach the target density",
     format: v => (v / 1000000).toFixed(1)})
-create_slider("Viscosity", 0, 20000, 100, viscosity_coefficient, v => viscosity_coefficient = v, {
+create_slider("Viscosity", 300, 20000, 100, viscosity_coefficient, v => viscosity_coefficient = v, {
     tip: "How strongly each particle tries to match the velocity of the particles around it.<br>Basically how 'thick' the fluid is.<br><span class='tip_warning'>Very low or high values can cause the particles to behave weirdly</span>",
     format: v => (v / 1000).toFixed(1)})
 create_slider("Particle Amount", 100, maximum_particles, 100, particle_amount, v => set_particle_amount(v), {
@@ -689,28 +691,10 @@ function submit_physics_steps(steps){
         compute_pass.setBindGroup(1, bind_groups.calculateDensities_settings_bind_group)
         compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
     
-        // pressure
-        compute_pass.setPipeline(pipelines.pressure)
-        compute_pass.setBindGroup(0, bind_groups.calculatePressures_bind_group)
-        compute_pass.setBindGroup(1, bind_groups.calculatePressures_settings_bind_group)
-        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
-    
-        // pressure accelerations
-        compute_pass.setPipeline(pipelines.pressureAccelerations)
-        compute_pass.setBindGroup(0, bind_groups.calculatePressureAccelerations_bind_group)
-        compute_pass.setBindGroup(1, bind_groups.calculatePressureAccelerations_settings_bind_group)
-        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
-    
-        // viscosity accelerations
-        compute_pass.setPipeline(pipelines.viscosityAccelerations)
-        compute_pass.setBindGroup(0, bind_groups.calculateViscosityAccelerations_bind_group)
-        compute_pass.setBindGroup(1, bind_groups.calculateViscosityAccelerations_settings_bind_group)
-        compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
-    
-        // position corrections
-        compute_pass.setPipeline(pipelines.calculatePositionCorrections)
-        compute_pass.setBindGroup(0, bind_groups.calculatePositionCorrections_bind_group)
-        compute_pass.setBindGroup(1, bind_groups.calculatePositionCorrections_settings_bind_group)
+        // forces
+        compute_pass.setPipeline(pipelines.forces)
+        compute_pass.setBindGroup(0, bind_groups.calculateForces_bind_group)
+        compute_pass.setBindGroup(1, bind_groups.calculateForces_settings_bind_group)
         compute_pass.dispatchWorkgroups(Math.ceil(particle_amount / workgroup_size))
     
         // integrate
@@ -746,9 +730,7 @@ function create_particle_data(){
         positions.push({x: pos_x, y: pos_y})
         velocities.push({x: 0, y: 0})
         densities.push(0)
-        pressures.push(0)
-        pressure_accelerations.push({x: 0, y: 0})
-        viscosity_accelerations.push({x: 0, y: 0})
+        accelerations.push({x: 0, y: 0})
 
         // random velocity
         let rand_vel = 0
@@ -911,32 +893,13 @@ function handle_grid(){
                 { binding: 8, resource: { buffer: grid_cell_starts_buffer } },
             ]
         })
-        bind_groups.calculatePressureAccelerations_bind_group = device.createBindGroup({
-            layout: pipelines.pressureAccelerations.getBindGroupLayout(0),
-            entries: [
-                { binding: 0, resource: { buffer: gpu_buffers.positions } },
-                { binding: 2, resource: { buffer: gpu_buffers.pressure_accelerations } },
-                { binding: 4, resource: { buffer: gpu_buffers.densities } },
-                { binding: 5, resource: { buffer: gpu_buffers.pressures } },
-                { binding: 6, resource: { buffer: grid_cell_counts_buffer } },
-                { binding: 8, resource: { buffer: grid_cell_starts_buffer } },
-            ]
-        })
-        bind_groups.calculateViscosityAccelerations_bind_group = device.createBindGroup({
-            layout: pipelines.viscosityAccelerations.getBindGroupLayout(0),
+        bind_groups.calculateForces_bind_group = device.createBindGroup({
+            layout: pipelines.forces.getBindGroupLayout(0),
             entries: [
                 { binding: 0, resource: { buffer: gpu_buffers.positions } },
                 { binding: 1, resource: { buffer: gpu_buffers.velocities } },
-                { binding: 3, resource: { buffer: gpu_buffers.viscosity_accelerations } },
+                { binding: 2, resource: { buffer: gpu_buffers.accelerations } },
                 { binding: 4, resource: { buffer: gpu_buffers.densities } },
-                { binding: 6, resource: { buffer: grid_cell_counts_buffer } },
-                { binding: 8, resource: { buffer: grid_cell_starts_buffer } },
-            ]
-        })
-        bind_groups.calculatePositionCorrections_bind_group = device.createBindGroup({
-            layout: pipelines.calculatePositionCorrections.getBindGroupLayout(0),
-            entries: [
-                { binding: 0, resource: { buffer: gpu_buffers.positions } },
                 { binding: 6, resource: { buffer: grid_cell_counts_buffer } },
                 { binding: 8, resource: { buffer: grid_cell_starts_buffer } },
                 { binding: 11, resource: { buffer: gpu_buffers.position_corrections } },
@@ -1087,19 +1050,14 @@ function initialize_buffers_with_data(){
     // convert all the variables into gpu friendlly
     const position_data = convert_vector_array_to_packed(positions)
     const velocity_data = convert_vector_array_to_packed(velocities)
-    const pressure_acceleration_data = convert_vector_array_to_packed(pressure_accelerations)
-    const viscosity_acceleration_data = convert_vector_array_to_packed(viscosity_accelerations)
     const density_data = new Float32Array(densities)
-    const pressure_data = new Float32Array(pressures)
+    const accelerations_data = new Float32Array(accelerations)
 
     // create the gpu buffers!
     gpu_buffers = {
         positions: create_storage_buffer(position_data),
         velocities: create_storage_buffer(velocity_data),
-        pressure_accelerations: create_storage_buffer(pressure_acceleration_data),
-        viscosity_accelerations: create_storage_buffer(viscosity_acceleration_data),
         densities: create_storage_buffer(density_data),
-        pressures: create_storage_buffer(pressure_data),
         // * 2 because two floats per particle (vec2)
         // this will automatically make it all zeroes
         position_corrections: create_storage_buffer(new Float32Array(maximum_particles * 2)),
@@ -1108,16 +1066,17 @@ function initialize_buffers_with_data(){
 
         sorted_positions: create_storage_buffer(new Float32Array(maximum_particles * 2)),
         sorted_velocities: create_storage_buffer(new Float32Array(maximum_particles * 2)),
+
+        accelerations: create_storage_buffer(new Float32Array(maximum_particles * 2)),
     }
 
     // create the readback buffers!
     readback_buffers = {
         positions: create_readback_buffer(gpu_buffers.positions),
         velocities: create_readback_buffer(gpu_buffers.velocities),
-        pressure_accelerations: create_readback_buffer(gpu_buffers.pressure_accelerations),
-        viscosity_accelerations: create_readback_buffer(gpu_buffers.viscosity_accelerations),
+        accelerations: create_readback_buffer(gpu_buffers.accelerations),
         densities: create_readback_buffer(gpu_buffers.densities),
-        pressures: create_readback_buffer(gpu_buffers.pressures),
+        position_corrections: create_readback_buffer(gpu_buffers.position_corrections),
     }
 }
 
@@ -1322,18 +1281,15 @@ async function get_gpu_particle_data(){
     // convert the data back into their normal javascript objects
     ret.positions = convert_packed_to_vector_array(ret.positions)
     ret.velocities = convert_packed_to_vector_array(ret.velocities)
-    ret.pressure_accelerations = convert_packed_to_vector_array(ret.pressure_accelerations)
-    ret.viscosity_accelerations = convert_packed_to_vector_array(ret.viscosity_accelerations)
+    ret.accelerations = convert_packed_to_vector_array(ret.accelerations)
     return ret
 }
 function apply_gpu_particle_data(data){
     positions = data.positions
     velocities = data.velocities
-    pressure_accelerations = data.pressure_accelerations
-    viscosity_accelerations = data.viscosity_accelerations
-
+    
+    accelerations = data.accelerations
     densities = data.densities
-    pressures = data.pressures
 }
 
 async function initialize_shaders(){
@@ -1392,25 +1348,10 @@ function initialize_pipelines(){
         compute: { module: shader_module,
             entryPoint: "calculateDensities"
     }}),
-    pipelines.pressure = device.createComputePipeline({
+    pipelines.forces = device.createComputePipeline({
         layout: "auto",
         compute: { module: shader_module,
-            entryPoint: "calculatePressures"
-    }}),
-    pipelines.pressureAccelerations = device.createComputePipeline({
-        layout: "auto",
-        compute: { module: shader_module,
-            entryPoint: "calculatePressureAccelerations"
-    }}),
-    pipelines.viscosityAccelerations = device.createComputePipeline({
-        layout: "auto",
-        compute: { module: shader_module,
-            entryPoint: "calculateViscosityAccelerations"
-    }}),
-    pipelines.calculatePositionCorrections = device.createComputePipeline({
-        layout: "auto",
-        compute: { module: shader_module,
-            entryPoint: "calculatePositionCorrections"
+            entryPoint: "calculateForces"
     }}),
     pipelines.integrate = device.createComputePipeline({
         layout: "auto",
@@ -1512,33 +1453,8 @@ function initialize_bind_groups(){
                 { binding: 0, resource: { buffer: uniform_buffer } },
             ]
         }),
-        calculatePressures_bind_group: device.createBindGroup({
-            layout: pipelines.pressure.getBindGroupLayout(0),
-            entries: [
-                { binding: 4, resource: { buffer: gpu_buffers.densities } },
-                { binding: 5, resource: { buffer: gpu_buffers.pressures } },
-            ]
-        }),
-        calculatePressures_settings_bind_group: device.createBindGroup({
-            layout: pipelines.pressure.getBindGroupLayout(1),
-            entries: [
-                { binding: 0, resource: { buffer: uniform_buffer } },
-            ]
-        }),
-        calculatePressureAccelerations_settings_bind_group: device.createBindGroup({
-            layout: pipelines.pressureAccelerations.getBindGroupLayout(1),
-            entries: [
-                { binding: 0, resource: { buffer: uniform_buffer } },
-            ]
-        }),
-        calculateViscosityAccelerations_settings_bind_group: device.createBindGroup({
-            layout: pipelines.viscosityAccelerations.getBindGroupLayout(1),
-            entries: [
-                { binding: 0, resource: { buffer: uniform_buffer } },
-            ]
-        }),
-        calculatePositionCorrections_settings_bind_group: device.createBindGroup({
-            layout: pipelines.calculatePositionCorrections.getBindGroupLayout(1),
+        calculateForces_settings_bind_group: device.createBindGroup({
+            layout: pipelines.forces.getBindGroupLayout(1),
             entries: [
                 { binding: 0, resource: { buffer: uniform_buffer } },
             ]
@@ -1550,8 +1466,7 @@ function initialize_bind_groups(){
             entries: [
                 { binding: 0, resource: { buffer: gpu_buffers.positions } },
                 { binding: 1, resource: { buffer: gpu_buffers.velocities } },
-                { binding: 2, resource: { buffer: gpu_buffers.pressure_accelerations } },
-                { binding: 3, resource: { buffer: gpu_buffers.viscosity_accelerations } },
+                { binding: 2, resource: { buffer: gpu_buffers.accelerations } },
                 { binding: 11, resource: { buffer: gpu_buffers.position_corrections } },
                 { binding: 12, resource: { buffer: gpu_buffers.rectangles } },
             ]

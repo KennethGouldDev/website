@@ -4,15 +4,13 @@
 var<storage, read_write> positions: array<vec2<f32>>;
 @group(0) @binding(1)
 var<storage, read_write> velocities: array<vec2<f32>>;
+
+// this holds both the pressure and viscosity accelerations
 @group(0) @binding(2)
-var<storage, read_write> pressure_accelerations: array<vec2<f32>>;
-@group(0) @binding(3)
-var<storage, read_write> viscosity_accelerations: array<vec2<f32>>;
+var<storage, read_write> accelerations: array<vec2<f32>>;
 
 @group(0) @binding(4)
 var<storage, read_write> densities: array<f32>;
-@group(0) @binding(5)
-var<storage, read_write> pressures: array<f32>;
 
 // variables for the grid!
 // this grid system is going to a be a bit more complex.
@@ -348,191 +346,145 @@ fn calculateDensities( @builtin(global_invocation_id) id: vec3<u32>){
     densities[particle_i] = settings.particle_mass * new_density * 4.0 / (PI * pow(radius, 8.0));
 }
 
-@compute @workgroup_size(64)
-fn calculatePressures( @builtin(global_invocation_id) id: vec3<u32>){
-    let particle_i = id.x;
-
-    // dont go past how many elements there are
-    if (particle_i >= settings.particle_amount){ return; }
-
-    pressures[particle_i] = max(0,
-        settings.pressure_coefficient * (densities[particle_i] - settings.target_density));
-}
+// before, we did pressure, pressure accelerations, viscosity accelerations, and position corrections
+// all seperately. Doing this all seperately is of course, inefficient, mostly because we are getting
+// neighbors and looping through them more times than we need to, and during these calculations
+// we dont even actually need to seperate what order they are done in.
+// the only thing that needs to be done first is density.
 
 @compute @workgroup_size(64)
-fn calculatePressureAccelerations( @builtin(global_invocation_id) id: vec3<u32>){
-    let particle_i = id.x;
-
-    // dont go past how many elements there are
-    if (particle_i >= settings.particle_amount){ return; }
-
-    var pressure_acceleration = vec2f(0,0);
-    // loop through all neighbors
-    // loop through neighbors
-    let this_cell = get_grid_cell_i_from_position(positions[particle_i]);
-    let cell_x = i32(this_cell % settings.grid_length_x);
-    let cell_y = i32(this_cell / settings.grid_length_x);
-    // visit the 8 cells around this
-    // just a lot of checks
-    for (var dy = -1; dy <= 1; dy++){
-        var cy = cell_y + dy;
-        if (cy < 0 || cy >= i32(settings.grid_length_y)) { continue; }
-        for (var dx = -1; dx <= 1; dx++){
-            var cx = cell_x + dx;
-            if (cx < 0 || cx >= i32(settings.grid_length_x)) { continue; }
-            // the amount of neighbors we want to loop through is the looped cell's grid_cell_counts value
-            var cell = u32(cy) * settings.grid_length_x + u32(cx);
-            for (var j = 0u; j < atomicLoad(&grid_cell_counts[cell]); j++){
-                let neighbor_i = grid_cell_starts[cell] + j;
-
-                let to_particle = positions[particle_i] - positions[neighbor_i];
-                let magnitude = distance(vec2f(0,0), to_particle);
-                // if not close enough or in the same spot, skip
-                if (magnitude == 0 || magnitude > settings.pressure_influence_radius) { continue; }
-                
-                // lot of neat math stuff here but im not gonna bother on
-                // commenting on a lot of it, for more information check out the cpu
-                // version of this, fluidsim.js
-                let gradient = SPHspikyGradient(to_particle, magnitude, settings.pressure_influence_radius);
-                let pressure_term = (pressures[particle_i] + pressures[neighbor_i]) /
-                    (2 * densities[particle_i] * densities[neighbor_i]);
-                pressure_acceleration.x += -settings.particle_mass * pressure_term * gradient.x;
-                pressure_acceleration.y += -settings.particle_mass * pressure_term * gradient.y;
-            }
-        }
-    }
-    pressure_accelerations[particle_i].x = pressure_acceleration.x;
-    pressure_accelerations[particle_i].y = pressure_acceleration.y;
-}
-
-@compute @workgroup_size(64)
-fn calculateViscosityAccelerations( @builtin(global_invocation_id) id: vec3<u32>){
-    let particle_i = id.x;
-
-    // dont go past how many elements there are
-    if (particle_i >= settings.particle_amount){ return; }
-
-    var viscosity_acceleration = vec2f(0,0);
-
-    // loop through neighbors
-    let this_cell = get_grid_cell_i_from_position(positions[particle_i]);
-    let cell_x = i32(this_cell % settings.grid_length_x);
-    let cell_y = i32(this_cell / settings.grid_length_x);
-    // visit the 8 cells around this
-    // just a lot of checks
-    for (var dy = -1; dy <= 1; dy++){
-        var cy = cell_y + dy;
-        if (cy < 0 || cy >= i32(settings.grid_length_y)) { continue; }
-        for (var dx = -1; dx <= 1; dx++){
-            var cx = cell_x + dx;
-            if (cx < 0 || cx >= i32(settings.grid_length_x)) { continue; }
-            // the amount of neighbors we want to loop through is the looped cell's grid_cell_counts value
-            var cell = u32(cy) * settings.grid_length_x + u32(cx);
-            for (var j = 0u; j < atomicLoad(&grid_cell_counts[cell]); j++){
-                let neighbor_i = grid_cell_starts[cell] + j;
-
-                let to_neighbor = positions[neighbor_i] - positions[particle_i];
-                let magnitude = distance(vec2f(0,0), to_neighbor);
-                // skip if on top or too far
-
-                if (magnitude == 0 || magnitude >= settings.viscosity_influence_radius) { continue; }
-                // viscosity scalar
-                let laplacian = SPHlaplacian(magnitude, settings.viscosity_influence_radius);
-                let velocity_difference = velocities[neighbor_i] - velocities[particle_i];
-
-                let viscosity_term = settings.particle_mass / densities[neighbor_i] * laplacian;
-
-                // apply
-                viscosity_acceleration.x += settings.viscosity_coefficient * viscosity_term * velocity_difference.x;
-                viscosity_acceleration.y += settings.viscosity_coefficient * viscosity_term * velocity_difference.y;
-            }
-        }
-    }
-    // yay
-    viscosity_accelerations[particle_i] = viscosity_acceleration;
-}
-
-@compute @workgroup_size(64)
-fn calculatePositionCorrections( @builtin (global_invocation_id) id: vec3<u32>){
+fn calculateForces( @builtin(global_invocation_id) id: vec3<u32>){
     let i = id.x;
     if (i >= settings.particle_amount){ return; }
-    // if particles are wayy too close to eachother, then we manually push them apart!
-    // experiment with this value
-    
-    // add up the corrections for every neighbor too close
-    var correction = vec2f(0,0);
 
-    // loop through neighbors
-    // loop through neighbors
-    let this_cell = get_grid_cell_i_from_position(positions[i]);
+    // look up all the information we need on this particle at the start, so that we are
+    // only doing these memory lookups once
+
+    let position = positions[i];
+    let velocity = velocities[i];
+    let density = densities[i];
+    // calculate pressure (why did we even have a seperate function for this lmfao)
+    let pressure = max(0.0, 
+        settings.pressure_coefficient * (density - settings.target_density)
+    );
+
+    // get how far each effect reaches
+    let pressure_radius = settings.pressure_influence_radius;
+    let viscosity_radius = settings.viscosity_influence_radius;
+    let min_distance = settings.particle_min_distance;
+    let largest_radius = max(max(pressure_radius, viscosity_radius), min_distance);
+
+    // cache parts of the expensive kernel formulas
+    let spiky_scale = -30.0 / (PI * pow(pressure_radius, 5.0));
+    let laplacian_scale = 40.0 / (PI * pow(viscosity_radius, 5.0));
+
+    // the new running values that we are gonna put in at the end
+    var pressure_acceleration = vec2f(0,0);
+    var viscosity_acceleration = vec2f(0,0);
+    var position_correction = vec2f(0,0);
+
+    // neighbor loop ( look at density function for more details )
+    let this_cell = get_grid_cell_i_from_position(position);
     let cell_x = i32(this_cell % settings.grid_length_x);
     let cell_y = i32(this_cell / settings.grid_length_x);
-    // visit the 8 cells around this
-    // just a lot of checks
-    for (var dy = -1; dy <= 1; dy++){
-        var cy = cell_y + dy;
-        if (cy < 0 || cy >= i32(settings.grid_length_y)) { continue; }
-        for (var dx = -1; dx <= 1; dx++){
-            var cx = cell_x + dx;
-            if (cx < 0 || cx >= i32(settings.grid_length_x)) { continue; }
-            // the amount of neighbors we want to loop through is the looped cell's grid_cell_counts value
-            var cell = u32(cy) * settings.grid_length_x + u32(cx);
-            for (var j = 0u; j < atomicLoad(&grid_cell_counts[cell]); j++){
-                let neighbor_i = grid_cell_starts[cell] + j;
 
-                // dont collide with ourselves
-                if (neighbor_i == i) { continue; }
+    let first_x = max(cell_x - 1, 0);
+    let last_x = min(cell_x + 1, i32(settings.grid_length_x) - 1);
+    let first_y = max(cell_y - 1, 0);
+    let last_y = min(cell_y + 1, i32(settings.grid_length_y) - 1);
 
-                var to_neighbor = positions[neighbor_i] - positions[i];
-                var magnitude = length(to_neighbor);
-                // skip if too far away
-                if (magnitude >= settings.particle_min_distance) { continue; }
+    for (var cy = first_y; cy <= last_y; cy++){
+        let row = cy * i32(settings.grid_length_x);
+        let first_cell = row + first_x;
+        let last_cell = row + last_x;
+        let start = grid_cell_starts[first_cell];
+        let end = grid_cell_starts[last_cell] + atomicLoad(&grid_cell_counts[last_cell]);
 
-                // biggest problem comes when the particles are RIGHT on top of eachother.
-                // in this case, the direction well, doesnt have a direction,
-                // so we have to come up wit hour own direction
+        // loop through particles
+        for (var j = start; j < end; j++){
+            if (j == i) { continue; } // skip ourselves
 
-                // the important thing here, is that with this "made up" angle, both particles need to come up with their each angle
-                // that point in the exact opposite direction.
-                // We are making up this angle based on the particle's index value. In this case, we are going to choose the lesser
-                // of the two index values so that both the particle and the neighbor come up with the same answer.
-                // Depending on who it is, we just flip the magnitude
-                if (magnitude < 0.001) {
-                    // the funny number at the end is one i learned about and  found online, it is a special angle that will be very unique
-                    // with every i value that we multiply it with. Most angles will loop pretty quickly, but this cool number
-                    // will take a while to loop!
-                    // and, funny enough, it is actually called the golden angle, and is derived with the golden ratio!!
-                    // search it up it is awesome.
-                    let made_up_angle = f32(min(i, neighbor_i)) * 2.39996;
-                    let direction = vec2f(cos(made_up_angle), sin(made_up_angle));
-                    // select function is like a quick if condition, kind of like the "?" operator
-                    to_neighbor = select(-direction, direction, neighbor_i > i);
-                    // we are gonna make our own magnitude
-                    magnitude = 0;
+            var to_neighbor = positions[j] - position;
+
+            var magnitude = length(to_neighbor);
+            if (magnitude > largest_radius) { continue; }
+
+            // pressure and viscosity cant have 0 distance
+            if ( magnitude > 0.0 ){
+                let neighbor_density = densities[j];
+
+                // pressure
+                if ( magnitude <= pressure_radius ){
+                    // for more info look at the old functions in the archived code
+
+                    // calculate neighbor pressure ( we already did our own at the start )
+                    let neighbor_pressure = max(0.0, 
+                        settings.pressure_coefficient * (neighbor_density - settings.target_density));
+                    let pressure_term = (pressure + neighbor_pressure) / 
+                        (2.0 * density * neighbor_density);
+                    let difference = pressure_radius - magnitude;
+
+                    pressure_acceleration += settings.particle_mass * pressure_term *
+                        spiky_scale * difference * difference / magnitude * to_neighbor;
                 }
 
-                // see how far we are inside eachother. this is set up so that bigger means we need to push eachother out more!
-                let overlap = settings.particle_min_distance - magnitude;
-                // move AWAY from the neighbor
-                // divide by 2 because they only need to move away from eachother half as much
-                correction -= normalize(to_neighbor) * overlap / 2;
+                // viscosity
+                if (magnitude < viscosity_radius){
+                    let laplacian = laplacian_scale * (viscosity_radius - magnitude);
+                    viscosity_acceleration += settings.viscosity_coefficient *
+                        settings.particle_mass / neighbor_density * laplacian *
+                        (velocities[j] - velocity);
+                }
             }
+
+            // yoinked this code from the archive
+
+            // position corrections
+            // skip if too far away
+            if (magnitude >= settings.particle_min_distance) { continue; }
+
+            // biggest problem comes when the particles are RIGHT on top of eachother.
+            // in this case, the direction well, doesnt have a direction,
+            // so we have to come up wit hour own direction
+
+            // the important thing here, is that with this "made up" angle, both particles need to come up with their each angle
+            // that point in the exact opposite direction.
+            // We are making up this angle based on the particle's index value. In this case, we are going to choose the lesser
+            // of the two index values so that both the particle and the neighbor come up with the same answer.
+            // Depending on who it is, we just flip the magnitude
+            if (magnitude < 0.001) {
+                // the funny number at the end is one i learned about and  found online, it is a special angle that will be very unique
+                // with every i value that we multiply it with. Most angles will loop pretty quickly, but this cool number
+                // will take a while to loop!
+                // and, funny enough, it is actually called the golden angle, and is derived with the golden ratio!!
+                // search it up it is awesome.
+                let made_up_angle = f32(min(i, j)) * 2.39996;
+                let direction = vec2f(cos(made_up_angle), sin(made_up_angle));
+                // select function is like a quick if condition, kind of like the "?" operator
+                to_neighbor = select(-direction, direction, j > i);
+                // we are gonna make our own magnitude
+                magnitude = 0;
+            }
+
+            // see how far we are inside eachother. this is set up so that bigger means we need to push eachother out more!
+            let overlap = settings.particle_min_distance - magnitude;
+            // move AWAY from the neighbor
+            // divide by 2 because they only need to move away from eachother half as much
+            position_correction -= normalize(to_neighbor) * overlap / 2;
         }
     }
-    // weve looped through it all
 
-    // we want to be safe. make sure the correction vector isnt too long, we dont want to launch particles
-    // accross the screen lol
-    let correction_length = length(correction);
+    // save results
+
+    accelerations[i] = pressure_acceleration + viscosity_acceleration;
+
+    let correction_length = length(position_correction);
     if (correction_length > settings.particle_radius) {
-        // normalize
-        correction /= correction_length;
-        // make it only as long as the radius of the particle
-        correction *= settings.particle_radius;
+        position_correction *= settings.particle_radius / correction_length;
     }
-
-    position_corrections[i] = correction;
+    position_corrections[i] = position_correction;
 }
+
 
 @compute @workgroup_size(64)
 // make sure nothing in this loops over neighbors
@@ -541,7 +493,7 @@ fn integrate( @builtin(global_invocation_id) id: vec3<u32>){
 
     // dont go past how many elements there are
     if (i >= settings.particle_amount){ return; }
-
+    
     // do mouse stuff
     if (settings.mouse_clicking == 1){
         // see if particle is close enough to mouse
@@ -552,20 +504,15 @@ fn integrate( @builtin(global_invocation_id) id: vec3<u32>){
         }
     }
 
-    // apply pressure acceleration
-    velocities[i].x += pressure_accelerations[i].x * settings.physics_delta_time;
-    velocities[i].y += pressure_accelerations[i].y * settings.physics_delta_time;
-
-    // apply viscosity acceleration
-    velocities[i].x += viscosity_accelerations[i].x * settings.physics_delta_time;
-    velocities[i].y += viscosity_accelerations[i].y * settings.physics_delta_time;
+    // apply accelerations
+    velocities[i] += accelerations[i] * settings.physics_delta_time;
 
     // gravity
     velocities[i].y += settings.gravity * settings.physics_delta_time;
 
     // air damping
     // make sure its the same depending on deltatime
-
+    
     velocities[i].x *= pow(settings.air_damping, settings.physics_delta_time / (1.0/60.0));
     velocities[i].y *= pow(settings.air_damping, settings.physics_delta_time / (1.0/60.0));
 
@@ -575,11 +522,11 @@ fn integrate( @builtin(global_invocation_id) id: vec3<u32>){
     // apply velocities
     positions[i].x += velocities[i].x * settings.physics_delta_time;
     positions[i].y += velocities[i].y * settings.physics_delta_time;
-
+    
     // adjust position if the canvas is resized
     positions[i].x *= settings.resize_scale_x;
     positions[i].y *= settings.resize_scale_y;
-
+    
     // do this multiple times just in case
     for (var j = 0u; j < 4u; j++){
         collide_with_rectangles(i);
@@ -587,7 +534,7 @@ fn integrate( @builtin(global_invocation_id) id: vec3<u32>){
         // stop iteration if we are in a good spot now
         if (get_if_particle_can_be_there(positions[i])) { break; }
     }
-
+    
     // we collided with the rectangles and borders, and STILL
     // we could be stuck. Lets check
     if (get_if_particle_can_be_there(positions[i]) == false) { 
@@ -608,7 +555,7 @@ fn integrate( @builtin(global_invocation_id) id: vec3<u32>){
         var best_distance = 1e30;
 
         var found = false;
-
+        
         for (var j = 0u; j < settings.rectangle_count; j++){
             let rect = rectangles[j];
             // make a list of all the possible teleport positions to loop through
@@ -1116,6 +1063,8 @@ fn get_grid_cell_i_from_position(position : vec2<f32>) -> u32{
 
 const PI : f32 = 3.141592653589793;
 
+// these math functions are mostly unused now because they are just in the actual function now
+
 // returns a scalar, mostly used for density
 fn SPHpoly6(distance : f32, smoothing_radius : f32) -> f32{
     if (distance > smoothing_radius) { return 0.0; }
@@ -1134,3 +1083,194 @@ fn SPHlaplacian(distance : f32, smoothing_radius : f32) -> f32{
     if (distance >= smoothing_radius) { return 0; }
     return (40 / (PI * pow(smoothing_radius, 5))) * (smoothing_radius - distance);
 }
+
+
+// --------------------------------------------------------------------------------------------------
+// ------------ ARCHIVED CODE (so that you can look back at my old functions)
+// --------------------------------------------------------------------------------------------------
+
+// @compute @workgroup_size(64)
+// fn calculatePressures( @builtin(global_invocation_id) id: vec3<u32>){
+//     let particle_i = id.x;
+
+//     // dont go past how many elements there are
+//     if (particle_i >= settings.particle_amount){ return; }
+
+//     pressures[particle_i] = max(0,
+//         settings.pressure_coefficient * (densities[particle_i] - settings.target_density));
+// }
+
+// @compute @workgroup_size(64)
+// fn calculatePressureAccelerations( @builtin(global_invocation_id) id: vec3<u32>){
+//     let particle_i = id.x;
+
+//     // dont go past how many elements there are
+//     if (particle_i >= settings.particle_amount){ return; }
+
+//     var pressure_acceleration = vec2f(0,0);
+//     // loop through all neighbors
+//     // loop through neighbors
+//     let this_cell = get_grid_cell_i_from_position(positions[particle_i]);
+//     let cell_x = i32(this_cell % settings.grid_length_x);
+//     let cell_y = i32(this_cell / settings.grid_length_x);
+//     // visit the 8 cells around this
+//     // just a lot of checks
+//     for (var dy = -1; dy <= 1; dy++){
+//         var cy = cell_y + dy;
+//         if (cy < 0 || cy >= i32(settings.grid_length_y)) { continue; }
+//         for (var dx = -1; dx <= 1; dx++){
+//             var cx = cell_x + dx;
+//             if (cx < 0 || cx >= i32(settings.grid_length_x)) { continue; }
+//             // the amount of neighbors we want to loop through is the looped cell's grid_cell_counts value
+//             var cell = u32(cy) * settings.grid_length_x + u32(cx);
+//             for (var j = 0u; j < atomicLoad(&grid_cell_counts[cell]); j++){
+//                 let neighbor_i = grid_cell_starts[cell] + j;
+
+//                 let to_particle = positions[particle_i] - positions[neighbor_i];
+//                 let magnitude = distance(vec2f(0,0), to_particle);
+//                 // if not close enough or in the same spot, skip
+//                 if (magnitude == 0 || magnitude > settings.pressure_influence_radius) { continue; }
+                
+//                 // lot of neat math stuff here but im not gonna bother on
+//                 // commenting on a lot of it, for more information check out the cpu
+//                 // version of this, fluidsim.js
+//                 let gradient = SPHspikyGradient(to_particle, magnitude, settings.pressure_influence_radius);
+//                 let pressure_term = (pressures[particle_i] + pressures[neighbor_i]) /
+//                     (2 * densities[particle_i] * densities[neighbor_i]);
+//                 pressure_acceleration.x += -settings.particle_mass * pressure_term * gradient.x;
+//                 pressure_acceleration.y += -settings.particle_mass * pressure_term * gradient.y;
+//             }
+//         }
+//     }
+//     pressure_accelerations[particle_i].x = pressure_acceleration.x;
+//     pressure_accelerations[particle_i].y = pressure_acceleration.y;
+// }
+
+// @compute @workgroup_size(64)
+// fn calculateViscosityAccelerations( @builtin(global_invocation_id) id: vec3<u32>){
+//     let particle_i = id.x;
+
+//     // dont go past how many elements there are
+//     if (particle_i >= settings.particle_amount){ return; }
+
+//     var viscosity_acceleration = vec2f(0,0);
+
+//     // loop through neighbors
+//     let this_cell = get_grid_cell_i_from_position(positions[particle_i]);
+//     let cell_x = i32(this_cell % settings.grid_length_x);
+//     let cell_y = i32(this_cell / settings.grid_length_x);
+//     // visit the 8 cells around this
+//     // just a lot of checks
+//     for (var dy = -1; dy <= 1; dy++){
+//         var cy = cell_y + dy;
+//         if (cy < 0 || cy >= i32(settings.grid_length_y)) { continue; }
+//         for (var dx = -1; dx <= 1; dx++){
+//             var cx = cell_x + dx;
+//             if (cx < 0 || cx >= i32(settings.grid_length_x)) { continue; }
+//             // the amount of neighbors we want to loop through is the looped cell's grid_cell_counts value
+//             var cell = u32(cy) * settings.grid_length_x + u32(cx);
+//             for (var j = 0u; j < atomicLoad(&grid_cell_counts[cell]); j++){
+//                 let neighbor_i = grid_cell_starts[cell] + j;
+
+//                 let to_neighbor = positions[neighbor_i] - positions[particle_i];
+//                 let magnitude = distance(vec2f(0,0), to_neighbor);
+//                 // skip if on top or too far
+
+//                 if (magnitude == 0 || magnitude >= settings.viscosity_influence_radius) { continue; }
+//                 // viscosity scalar
+//                 let laplacian = SPHlaplacian(magnitude, settings.viscosity_influence_radius);
+//                 let velocity_difference = velocities[neighbor_i] - velocities[particle_i];
+
+//                 let viscosity_term = settings.particle_mass / densities[neighbor_i] * laplacian;
+
+//                 // apply
+//                 viscosity_acceleration.x += settings.viscosity_coefficient * viscosity_term * velocity_difference.x;
+//                 viscosity_acceleration.y += settings.viscosity_coefficient * viscosity_term * velocity_difference.y;
+//             }
+//         }
+//     }
+//     // yay
+//     viscosity_accelerations[particle_i] = viscosity_acceleration;
+// }
+
+// @compute @workgroup_size(64)
+// fn calculatePositionCorrections( @builtin (global_invocation_id) id: vec3<u32>){
+//     let i = id.x;
+//     if (i >= settings.particle_amount){ return; }
+//     // if particles are wayy too close to eachother, then we manually push them apart!
+//     // experiment with this value
+    
+//     // add up the corrections for every neighbor too close
+//     var correction = vec2f(0,0);
+
+//     // loop through neighbors
+//     // loop through neighbors
+//     let this_cell = get_grid_cell_i_from_position(positions[i]);
+//     let cell_x = i32(this_cell % settings.grid_length_x);
+//     let cell_y = i32(this_cell / settings.grid_length_x);
+//     // visit the 8 cells around this
+//     // just a lot of checks
+//     for (var dy = -1; dy <= 1; dy++){
+//         var cy = cell_y + dy;
+//         if (cy < 0 || cy >= i32(settings.grid_length_y)) { continue; }
+//         for (var dx = -1; dx <= 1; dx++){
+//             var cx = cell_x + dx;
+//             if (cx < 0 || cx >= i32(settings.grid_length_x)) { continue; }
+//             // the amount of neighbors we want to loop through is the looped cell's grid_cell_counts value
+//             var cell = u32(cy) * settings.grid_length_x + u32(cx);
+//             for (var j = 0u; j < atomicLoad(&grid_cell_counts[cell]); j++){
+//                 let neighbor_i = grid_cell_starts[cell] + j;
+
+//                 // dont collide with ourselves
+//                 if (neighbor_i == i) { continue; }
+
+//                 var to_neighbor = positions[neighbor_i] - positions[i];
+//                 var magnitude = length(to_neighbor);
+//                 // skip if too far away
+//                 if (magnitude >= settings.particle_min_distance) { continue; }
+
+//                 // biggest problem comes when the particles are RIGHT on top of eachother.
+//                 // in this case, the direction well, doesnt have a direction,
+//                 // so we have to come up wit hour own direction
+
+//                 // the important thing here, is that with this "made up" angle, both particles need to come up with their each angle
+//                 // that point in the exact opposite direction.
+//                 // We are making up this angle based on the particle's index value. In this case, we are going to choose the lesser
+//                 // of the two index values so that both the particle and the neighbor come up with the same answer.
+//                 // Depending on who it is, we just flip the magnitude
+//                 if (magnitude < 0.001) {
+//                     // the funny number at the end is one i learned about and  found online, it is a special angle that will be very unique
+//                     // with every i value that we multiply it with. Most angles will loop pretty quickly, but this cool number
+//                     // will take a while to loop!
+//                     // and, funny enough, it is actually called the golden angle, and is derived with the golden ratio!!
+//                     // search it up it is awesome.
+//                     let made_up_angle = f32(min(i, neighbor_i)) * 2.39996;
+//                     let direction = vec2f(cos(made_up_angle), sin(made_up_angle));
+//                     // select function is like a quick if condition, kind of like the "?" operator
+//                     to_neighbor = select(-direction, direction, neighbor_i > i);
+//                     // we are gonna make our own magnitude
+//                     magnitude = 0;
+//                 }
+
+//                 // see how far we are inside eachother. this is set up so that bigger means we need to push eachother out more!
+//                 let overlap = settings.particle_min_distance - magnitude;
+//                 // move AWAY from the neighbor
+//                 // divide by 2 because they only need to move away from eachother half as much
+//                 correction -= normalize(to_neighbor) * overlap / 2;
+//             }
+//         }
+//     }
+//     // weve looped through it all
+
+//     // we want to be safe. make sure the correction vector isnt too long, we dont want to launch particles
+//     // accross the screen lol
+//     let correction_length = length(correction);
+//     if (correction_length > settings.particle_radius) {
+//         // normalize
+//         correction /= correction_length;
+//         // make it only as long as the radius of the particle
+//         correction *= settings.particle_radius;
+//     }
+
+//     position_corrections[i] = correction;
+// }

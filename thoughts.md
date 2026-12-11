@@ -1,5 +1,27 @@
 <!-- thought -->
 
+2026-12-10
+I declare the fluid simulation.. FINISHED! for now...
+it can run 200000 particles smoothly :) AND it has some cool extra features
+i like this
+
+<!-- thought -->
+
+2026-12-10
+literally just dont give up. if you dont give up you CANNOT fail 
+
+<!-- thought -->
+
+2026-12-10
+saying you have an ego is the least egotistical thing you can do
+
+<!-- thought -->
+
+2026-12-10
+do things cause they are hard to do
+
+<!-- thought -->
+
 2026-12-09
 your greatness is not tied to any outcome, it is found in the valiance of attempt
 
