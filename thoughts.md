@@ -1,5 +1,20 @@
 <!-- thought -->
 
+2026-12-11
+half a byte is called a "nybble" thats so cute :3
+
+<!-- thought -->
+
+2026-12-11
+sometimes understanding comes at the expense of peace
+
+<!-- thought -->
+
+2026-12-10
+<b>bass snare bass bell 808</b>
+
+<!-- thought -->
+
 2026-12-10
 I declare the fluid simulation.. FINISHED! for now...
 it can run 200000 particles smoothly :) AND it has some cool extra features
