@@ -416,7 +416,7 @@ document.getElementById("controls").append(slider_header)
 create_slider("Gravity", -2000, 2000, 100, gravity, v => gravity = v, {
     tip: "How strong the particles are pulled down... it's good ol' gravity!<br>Negative values will make the particles fall UP!",
     format: v => (v / 1000).toFixed(1) + "x"})
-create_slider("Target Density", 0, 0.05, 0.001, target_density, v => target_density = v, {
+create_slider("Target Density", 0, 0.1, 0.001, target_density, v => target_density = v, {
     tip: "How dense the fluid tries to be.<br>Basically, how far/close the particles will try to be with eachother.",
     format: v => (v * 100).toFixed(1)})
 create_slider("Pressure", 500000, 50000000, 100000, pressure_coefficient, v => pressure_coefficient = v, {

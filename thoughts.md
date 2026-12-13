@@ -1,5 +1,25 @@
 <!-- thought -->
 
+2026-12-12
+hey friends :)
+
+<!-- thought -->
+
+2026-12-12
+i had the most genuine cry ive ever had today
+
+<!-- thought -->
+
+2026-12-12
+you're getting there
+
+<!-- thought -->
+
+2026-12-12
+it's imperative to become conscious of perspectives beyond your own, yet that awareness offers no guarantee of being understood in return
+
+<!-- thought -->
+
 2026-12-11
 half a byte is called a "nybble" thats so cute :3
 
