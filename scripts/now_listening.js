@@ -101,7 +101,7 @@ function getDominantColor(img){
     // we are gonna do some special stuff here though, because we dont necessarily
     // want to use the most frequent color, we also want to use a more saturated color.
     // Otherwise, most albums would return a boring black or white background color, which is boring.
-    const saturation_weight = 1.5
+    const saturation_weight = 1
     const brightness_weight = 3
 
     const color_entries = Object.entries(colors)

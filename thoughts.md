@@ -1,5 +1,10 @@
 <!-- thought -->
 
+2026-12-13
+the game rock band 4 defined me a lil bit
+
+<!-- thought -->
+
 2026-12-12
 hey friends :)
 
