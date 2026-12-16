@@ -5,6 +5,11 @@ Get it all done
 
 <!-- thought -->
 
+2026-12-15
+whats your favorite sensation?
+
+<!-- thought -->
+
 2026-12-14
 180/100 blood pressure ????????????????????????????????? you explode in 5 4 3 2
 
@@ -13,6 +18,15 @@ Get it all done
 2026-12-14
 OH MY GOd that canes was so good i almost cried i swear
 
+<!-- thought -->
+
+2026-12-14
+wooaaahhh hello conciousness
+
+<!-- thought -->
+
+2026-12-14
+my sleep has been getting better! and my dreams more vivid... some bad nightmares...
 
 <!-- thought -->
 
