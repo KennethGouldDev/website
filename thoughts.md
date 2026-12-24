@@ -1,5 +1,129 @@
 <!-- thought -->
 
+2026-12-23
+i never want to lose grip on what makes me feel again
+
+<!-- thought -->
+
+2026-12-23
+first day in a few that I woke up and felt like its not impossible to do anything because of my sickness. dude screw being sick be grateful that you aren't sick rn omg
+
+
+<!-- thought -->
+
+2026-12-22
+every hit of conciousness is a bit painful now... i look around like FUCK oh my god im here.. FUCK fuck fuck oh my god why am i here why am i alive
+
+<!-- thought -->
+
+2026-12-22
+take one look at this disgusting vessel.
+
+<!-- thought -->
+
+2026-12-22
+let me get this LIFE back on track
+
+<!-- thought -->
+
+2026-12-22
+every single compliment or piece of reassurance that anyone gives me is such an important contributor to why im still here. i replay the words in my head over and over to fight myself and its one of the only reasons.
+
+<!-- thought -->
+
+2026-12-22
+i know some of these thoughts are stupid i know that it's just that it feels so fucking hard to fight them
+
+
+<!-- thought -->
+
+2026-12-21
+"im processing the trauma of waking up"
+
+
+<!-- thought -->
+
+2026-12-21
+terraria
+
+
+<!-- thought -->
+
+2026-12-21
+oh yes i am most definitely sick
+
+<!-- thought -->
+
+2026-12-21
+that's all i want just the genuine
+
+<!-- thought -->
+
+2026-12-20
+aw man. i am sick. like ill. that sucks
+
+
+<!-- thought -->
+
+2026-12-20
+okay that was it, the biggest breakdown oat
+
+<!-- thought -->
+
+2026-12-20
+DUDE i dont feel CONCUOUS it's like im watching my life
+
+<!-- thought -->
+
+2026-12-20
+the universe died a long time ago
+
+<!-- thought -->
+
+2026-12-20
+i just want to take all my insides and lay them out across the ceiling. i want to lose consciousness as i look and relish at just how beautiful it is
+
+<!-- thought -->
+
+2026-12-19
+what if im secretly a bad person deep inside
+
+
+<!-- thought -->
+
+2026-12-19
+ive never needed to talk to someone mor in my life than right now
+
+<!-- thought -->
+
+2026-12-18
+it was good. it was a good night.
+
+<!-- thought -->
+
+2026-12-18
+i havent been able to sleep just because every waking moment is painful and my mind cannot shut up
+
+<!-- thought -->
+
+2026-12-18
+thank you so much it means more to me right now than it ever has in my entire life it means so much
+
+
+<!-- thought -->
+
+2026-12-17
+is the mind really seperate from the body? there's no fucking way cause it just feels so connected
+
+<!-- thought -->
+
+2026-12-17
+anguish in my spine
+all over me all over my body and my mind
+
+
+<!-- thought -->
+
 2026-12-16
 what can this empty vessel do
 
