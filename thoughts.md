@@ -1,5 +1,21 @@
 <!-- thought -->
 
+2026-12-24
+"if you cant bench 225 you're fundamentally unlovable"
+
+<!-- thought -->
+
+2026-12-24
+its going to take humiliation and defeat
+
+
+<!-- thought -->
+
+2026-12-24
+have you ever felt pure distraught? mmm give me a spoonful of pure distraught lmfoa ahahah
+
+<!-- thought -->
+
 2026-12-23
 i never want to lose grip on what makes me feel again
 
