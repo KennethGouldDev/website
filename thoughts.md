@@ -1,6 +1,11 @@
 <!-- thought -->
 
 2026-12-24
+doo doo is subjective
+
+<!-- thought -->
+
+2026-12-24
 "if you cant bench 225 you're fundamentally unlovable"
 
 <!-- thought -->
