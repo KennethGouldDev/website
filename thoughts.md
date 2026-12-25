@@ -1,5 +1,20 @@
 <!-- thought -->
 
+2026-12-25
+never lose grip on what makes you a good person
+
+<!-- thought -->
+
+2026-12-25
+epistemic humility is the hottest personality trait
+
+<!-- thought -->
+
+2026-12-25
+he knows when youve been bad or good so be good for goodness sake jingle bell jingle bell jingle bell rock jingle bell sway
+
+<!-- thought -->
+
 2026-12-24
 doo doo is subjective - fox
 
