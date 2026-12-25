@@ -1,7 +1,7 @@
 <!-- thought -->
 
 2026-12-24
-doo doo is subjective
+doo doo is subjective - fox
 
 <!-- thought -->
 
